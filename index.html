@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08060c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>PROST! – Trinkspiele</title>
+<meta name="description" content="Trinkspiele für eure Runde – online gegeneinander am eigenen Handy oder mit einem Handy.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg"><i></i><i></i><i></i></div>
+<canvas id="confetti"></canvas>
+<div class="wrap">
+  <header class="top">
+    <button class="logo" id="logoBtn">PROST<b>!</b></button>
+    <div class="row" style="gap:6px">
+      <button class="pill" id="spicyPill">🌶️ 18+</button>
+      <button class="pill" id="sipsPill">🥃 <b id="sipsVal">1×</b></button>
+    </div>
+  </header>
+
+  <!-- HOME -->
+  <div class="view" id="v-home">
+    <div class="hero">
+      <div class="emo">🍻</div>
+      <h1>PROST<span>2027.</span></h1>
+      <p>Trinkspiele für eure Runde. Jeder spielt am eigenen Handy gegen die anderen oder alle an einem.</p>
+      <div class="cd" id="cd"></div>
+    </div>
+    <div class="modes">
+      <button class="mode on1" data-go="online"><span class="big">📲</span><span class="badge">Online</span><h3>Jeder am eigenen Handy</h3><p>Raum erstellen, Code teilen, gegeneinander & in Teams.</p></button>
+      <button class="mode on2" data-go="offline"><span class="big">🃏</span><h3>Ein Handy</h3><p>Kings Cup, Busfahrer, Pferderennen & mehr – reihum.</p></button>
+    </div>
+    <section class="box">
+      <div class="secttl"><h2>Eure Crew</h2><span class="pill" id="pcount">0</span></div>
+      <form class="row" id="addForm"><input type="text" id="pname" placeholder="Name für Ein-Handy-Spiele …" maxlength="16" autocomplete="off"><button class="btn" type="submit">+</button></form>
+      <div class="chips" id="chips"></div>
+      <div class="hint">Nur für den Ein-Handy-Modus. Online trägt sich jeder selbst ein.</div>
+    </section>
+    <div class="foot">🌶️ 18+ schaltet die heißen Fragen ein · 🥃 ändert, wie viele Schlucke eine Aufgabe zählt<br>Wasser zwischendurch, keiner muss, Joker = 1 Glas Wasser. Wer fährt, trinkt Limo. 🚕</div>
+  </div>
+
+  <!-- OFFLINE LIST -->
+  <div class="view" id="v-offline">
+    <button class="back" data-go="home">← Start</button>
+    <div class="secttl"><h2>Ein Handy 🃏</h2><button class="btn gold" id="randomGame">🎲 Zufall</button></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <!-- OFFLINE GAME -->
+  <div class="view" id="v-game">
+    <button class="back" data-go="offline">← Alle Spiele</button>
+    <div class="ghead"><div class="em" id="gEm"></div><div><h2 id="gName"></h2><p id="gDesc"></p></div></div>
+    <details class="rules" id="gRulesBox"><summary>📜 Regeln</summary><div id="gRules"></div></details>
+    <div class="stage" id="stage"></div>
+  </div>
+
+  <!-- ONLINE -->
+  <div class="view" id="v-online"></div>
+</div>
+<div class="toast" id="toast"></div>
+<div class="overlay" id="overlay"><div class="panel" id="overlayPanel"></div></div>
+
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="offline.js"></script>
+<script src="online.js"></script>
+</body>
+</html>
