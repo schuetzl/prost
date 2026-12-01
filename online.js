@@ -5,9 +5,11 @@
   const EMO = ['🍺', '🍷', '🥃', '🍾', '🍹', '😈', '🤠', '👑', '🦄', '🐸', '🐷', '🦊', '🐻', '🔥', '💀', '🤡', '👽', '🦖', '🐙', '🍕'];
   const TEAM = { A: { n: 'Raketen', e: '🚀' }, B: { n: 'Böller', e: '🧨' } };
   const rid = n => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < n; i++)s += a[Math.floor(Math.random() * a.length)]; return s };
-  const me = Object.assign({ id: rid(10), name: '', em: rnd(EMO), team: Math.random() < .5 ? 'A' : 'B', cu: [] }, store.get('me', {}));
+  const COLS = ['#ff3df2', '#3df2ff', '#ffd84d', '#8a5cff', '#2ee6a6', '#ff4d6d', '#ff9f43', '#5b7cff'];
+  const safeCol = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '';
+  const me = Object.assign({ id: rid(10), col: rnd(COLS), name: '', em: rnd(EMO), team: Math.random() < .5 ? 'A' : 'B', cu: [] }, store.get('me', {}));
   if (!Array.isArray(me.cu)) me.cu = [];
-  const saveMe = () => store.set('me', { id: me.id, name: me.name, em: me.em, team: me.team, cu: me.cu });
+  const saveMe = () => store.set('me', { id: me.id, name: me.name, em: me.em, col: me.col, team: me.team, cu: me.cu });
   saveMe();
 
   const N = { cli: null, code: null, base: '', st: null, P: {}, conn: false, myIn: null, key: '', roundSeen: {}, hostGone: 0, status: 'idle', err: '', draw: { r: -1, s: [] } };
@@ -50,7 +52,7 @@
     c.on('offline', () => { N.conn = false; live() });
     c.on('close', () => { N.conn = false; live() });
     pubMe(); lastWater = Date.now(); keepAwake();
-    if (location.hash !== '#raum-' + code) history.replaceState(null, '', '#raum-' + code);
+    if (!N.tv && location.hash !== '#raum-' + code) history.replaceState(null, '', '#raum-' + code);
     onChange();
   }
   function handle(tp, m, quiet) {
@@ -60,10 +62,10 @@
     else if (tp === N.base + 'ev') { try { onEv(JSON.parse(s)) } catch (e) { } return }
     if (!quiet) onChange();
   }
-  function pubMe() { if (!N.cli) return; N.cli.publish(N.base + 'p/' + me.id, JSON.stringify({ id: me.id, name: me.name.slice(0, 16), em: me.em, team: me.team, cu: me.cu.slice(0, 40), in: N.myIn, ts: Date.now() }), { retain: true, qos: 1 }) }
+  function pubMe() { if (!N.cli || N.tv) return; N.cli.publish(N.base + 'p/' + me.id, JSON.stringify({ id: me.id, name: me.name.slice(0, 16), em: me.em, col: me.col, team: me.team, cu: me.cu.slice(0, 40), in: N.myIn, ts: Date.now() }), { retain: true, qos: 1 }) }
   function pubState(st) { if (!N.cli) return; st.v = (N.st && N.st.v || 0) + 1; N.st = st; N.cli.publish(N.base + 'state', JSON.stringify(st), { retain: true, qos: 1 }); onChange() }
   function emit(o) { N.cli && N.cli.publish(N.base + 'ev', JSON.stringify(o), { qos: 0 }) }
-  function setInput(v) { if (!N.st) return; N.myIn = { r: N.st.round, v, t: Date.now() }; N.P[me.id] = Object.assign({}, N.P[me.id] || {}, { id: me.id, name: me.name, em: me.em, team: me.team, in: N.myIn }); pubMe(); live() }
+  function setInput(v) { if (!N.st) return; N.myIn = { r: N.st.round, v, t: Date.now() }; N.P[me.id] = Object.assign({}, N.P[me.id] || {}, { id: me.id, name: me.name, em: me.em, col: me.col, team: me.team, in: N.myIn }); pubMe(); live() }
   function leave() {
     if (N.cli) {
       const others = players().filter(p => p.id !== me.id);
@@ -83,9 +85,9 @@
   /* ---------- State-Helfer ---------- */
   const clone = o => JSON.parse(JSON.stringify(o));
   const isHost = () => !!(N.st && N.st.host === me.id);
-  function players() { const P = Object.assign({}, N.P); if (N.code && me.name) P[me.id] = Object.assign({}, P[me.id] || {}, { id: me.id, name: me.name, em: me.em, team: me.team, in: N.myIn }); return Object.values(P).filter(p => p && p.name).sort((a, b) => a.name.localeCompare(b.name)) }
+  function players() { const P = Object.assign({}, N.P); if (N.code && me.name && !N.tv) P[me.id] = Object.assign({}, P[me.id] || {}, { id: me.id, name: me.name, em: me.em, col: me.col, team: me.team, in: N.myIn }); return Object.values(P).filter(p => p && p.name).sort((a, b) => a.name.localeCompare(b.name)) }
   const pById = id => players().find(p => p.id === id);
-  const nm = id => { const p = pById(id); return p ? p.em + ' ' + esc(p.name) : '👻 Weg' };
+  const nm = id => { const p = pById(id); return p ? p.em + ' <span style="color:' + (safeCol(p.col) || 'inherit') + '">' + esc(p.name) + '</span>' : '👻 Weg' };
   function inputs(st = N.st) { const o = {}; players().forEach(p => { if (p.in && p.in.r === st.round) o[p.id] = p.in.v }); return o }
   const obf = (n, r) => btoa(String(n * 7 + 13 + r));
   const deob = (s, r) => (Number(atob(s)) - 13 - r) / 7;
@@ -161,6 +163,15 @@
   function bindW(el) { const f = el.querySelector('#wf'); if (f) f.onsubmit = e => { e.preventDefault(); const v = f.querySelector('#wt').value.trim(); if (!v) return toast('Schreib was'); setInput(v.slice(0, 60)); fullRender(true) } }
   const strIns = inp => Object.entries(inp).filter(([, v]) => typeof v === 'string' && v.trim());
   /* ---------- Online-Spiele ---------- */
+  function wwDay(st, inp) {
+    const R = JSON.parse(dec(st.q.rl)), wolves = Object.keys(R).filter(i => R[i] === 'w'), seer = Object.keys(R).find(i => R[i] === 's');
+    const cand = players().filter(p => R[p.id] !== 'w').map(p => p.id), c = {};
+    wolves.forEach(w => { const v = inp[w]; if (cand.includes(v)) c[v] = (c[v] || 0) + 1 });
+    const mx = Math.max(0, ...Object.values(c)), top = mx ? Object.keys(c).filter(i => c[i] === mx) : cand, victim = rnd(top.length ? top : cand);
+    const s2 = adv(st, 'd', 75000); s2.q.k = victim;
+    const t = seer && inp[seer]; if (seer && pById(t) && t !== seer) s2.q.sv = enc(JSON.stringify({ s: seer, t, w: R[t] === 'w' }), st.round);
+    return s2;
+  }
   const OG = {
     who: {
       em: '👉', name: 'Wer würde eher', desc: 'Alle stimmen geheim ab – jede Stimme ist ein Schluck.', tag: 'Abstimmung', c: '#5b7cff',
@@ -449,6 +460,85 @@
       },
       res: (st, r) => r.none ? `<div class="drink" style="background:var(--card2)">Kein Bingo diesmal</div>` : `<div class="drink">🎱 BINGO für ${nm(r.w)}!</div>`
     },
+    ww: {
+      em: '🐺', name: 'Werwolf', desc: 'Eine Nacht, ein Opfer, eine Abstimmung. Findet den Werwolf!', tag: 'Bluffen · ab 4', c: '#9b5bff', mr: 1,
+      make: st => {
+        const ps = players(); if (ps.length < 4) return { ph: 'few' };
+        const ids = shuffle(ps.map(p => p.id)), nw = ps.length >= 7 ? 2 : 1, roles = {};
+        ids.forEach((id, i) => roles[id] = i < nw ? 'w' : i === nw ? 's' : 'd');
+        return { ph: 'talk', rl: enc(JSON.stringify(roles), st.qn), s: rnd(ps).id };
+      },
+      showIn: st => st.q.ph === 'n' || st.q.ph === 'd',
+      q: (st, my) => {
+        const q = st.q; if (q.ph === 'few') return `<div class="bigcard pop"><div class="k">Werwolf</div><div class="t">Mindestens 4 Spieler nötig 🐺</div></div>`;
+        const R = JSON.parse(dec(q.rl)), r = R[me.id] || 'd', wolves = Object.keys(R).filter(i => R[i] === 'w'), dead = q.k;
+        const rtxt = r === 'w' ? `<div class="k">Du bist ein</div><div class="t" style="color:var(--red)">WERWOLF 🐺</div><div class="s">${wolves.length > 1 ? 'Dein Rudel: ' + wolves.filter(i => i !== me.id).map(nm).join(', ') : 'Du bist allein im Wald.'}</div>` : r === 's' ? `<div class="k">Du bist die</div><div class="t" style="color:var(--cyan)">SEHERIN 🔮</div><div class="s">Jede Nacht prüfst du einen Mitspieler.</div>` : `<div class="k">Du bist ein</div><div class="t">DORFBEWOHNER 🧑‍🌾</div><div class="s">Finde den Werwolf!</div>`;
+        if (q.ph === 'talk') return `<div class="bigcard secret pop" id="sec"><div class="hide"><div class="k">Geheim</div><div class="t">👁️ Gedrückt halten</div><div class="s">Deine Rolle – keiner darf mitschauen!</div></div><div class="show">${rtxt}</div></div>
+          <div class="list"><div><span>1️⃣ Alle haben ihre Rolle gesehen? Dann drückt der Host auf <b>Nacht</b>.</span></div><div><span>2️⃣ Nachts wählen Wölfe ein Opfer, die Seherin prüft jemanden.</span></div><div><span>3️⃣ Morgens diskutiert ihr – und stimmt ab, wer verbannt wird.</span></div></div>`;
+        if (q.ph === 'n') {
+          const pickBtns = list => `<div class="vote">${list.map(p => `<button data-v="${p.id}" class="${my === p.id ? 'on' : ''}"><span style="font-size:22px">${p.em}</span>${esc(p.name)}</button>`).join('')}</div>`;
+          if (r === 'w') return `<div class="bigcard pop" style="min-height:110px"><div class="k">🌙 Nacht · Wölfe</div><div class="t">Wen fresst ihr?</div></div>${timerBar()}${pickBtns(players().filter(p => R[p.id] !== 'w'))}`;
+          if (r === 's') return `<div class="bigcard pop" style="min-height:110px"><div class="k">🌙 Nacht · Seherin</div><div class="t">Wen prüfst du?</div></div>${timerBar()}${pickBtns(others(me.id))}`;
+          return `<div class="bigcard pop" style="min-height:110px"><div class="k">🌙 Nacht</div><div class="t">Augen zu … 😴</div></div>${timerBar()}<button class="btn big ${my === 'z' ? 'lime' : ''}" data-v="z">${my === 'z' ? 'Schlafe ✓' : '😴 Ich schlafe'}</button>`;
+        }
+        const sv = q.sv ? JSON.parse(dec(q.sv)) : null;
+        const seer = sv && sv.s === me.id ? `<div class="list"><div><span>🔮 ${nm(sv.t)} ist <b>${sv.w ? 'ein WERWOLF 🐺' : 'KEIN Werwolf'}</b></span></div></div>` : '';
+        const alive = players().filter(p => p.id !== dead && p.id !== me.id);
+        return `<div class="bigcard pop" style="min-height:120px"><div class="k">☀️ Der Morgen</div><div class="t">${nm(dead)} wurde gefressen 💀</div></div>${timerBar()}${seer}` +
+          (me.id === dead ? `<div class="status ok">Du bist raus 💀 – schau zu & flüstere nichts!</div>` : `<div class="hint" style="margin:8px 0">Diskutiert, dann: Wer wird verbannt?</div><div class="vote">${alive.map(p => `<button data-v="${p.id}" class="${my === p.id ? 'on' : ''}"><span style="font-size:22px">${p.em}</span>${esc(p.name)}</button>`).join('')}</div>`);
+      },
+      bind: el => { const s = el.querySelector('#sec'); if (!s) return; const on = e => { e.preventDefault(); s.classList.add('open'); buzz(10) }, off = () => s.classList.remove('open'); s.addEventListener('pointerdown', on); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => s.addEventListener(t, off)); s.addEventListener('contextmenu', e => e.preventDefault()) },
+      hostBtns: st => st.q.ph === 'talk' ? [['🌙 Nacht beginnt', () => pubState(adv(N.st, 'n', 60000))]] : st.q.ph === 'n' ? [['☀️ Morgen (überspringen)', () => { const s2 = wwDay(N.st, inputs(N.st)); pubState(s2) }]] : [],
+      host: (st, inp) => { const q = st.q; if (q.ph === 'few') return 'resolve'; if (q.ph !== 'n') return null; return players().every(p => inp[p.id] !== undefined) ? wwDay(st, inp) : null },
+      ready: (st, inp) => st.q.ph === 'd' && players().filter(p => p.id !== st.q.k).every(p => inp[p.id] !== undefined),
+      timeout: (st, inp) => st.q.ph === 'n' ? wwDay(st, inp) : st.q.ph === 'd' ? 'resolve' : null,
+      resolve: (st, inp) => {
+        const q = st.q; if (q.ph !== 'd') return { none: true, drink: [] };
+        const R = JSON.parse(dec(q.rl)), c = {};
+        players().filter(p => p.id !== q.k).forEach(p => { const v = inp[p.id]; if (pById(v) && v !== q.k && v !== p.id) c[v] = (c[v] || 0) + 1 });
+        const mx = Math.max(0, ...Object.values(c)), top = Object.keys(c).filter(i => c[i] === mx), out = mx > 0 && top.length === 1 ? top[0] : null;
+        const wolves = Object.keys(R).filter(i => R[i] === 'w'), vw = !!out && R[out] === 'w', vill = players().filter(p => R[p.id] !== 'w').map(p => p.id);
+        return { c, out, vw, wolves, drink: vw ? wolves.map(i => [i, 3, 'Wolf erwischt 🐺']) : vill.map(i => [i, 2, 'Wolf entkommen']), give: vw ? [] : wolves.map(i => [i, 3]), stat: wolves.map(i => [vw ? 'caught' : 'poker', i, 1]), pts: vw ? vill : wolves };
+      },
+      res: (st, r) => r.none ? `<div class="drink" style="background:var(--card2)">Zu wenige Spieler 🤷</div>` : `<div class="bigcard pop ${r.vw ? '' : 'spicy'}"><div class="k">${r.vw ? '🏘️ Das Dorf gewinnt' : '🐺 Die Wölfe gewinnen'}</div><div class="t">${r.out ? nm(r.out) + ' wurde verbannt' : 'Niemand wurde verbannt'}</div><div class="s">Wolf: ${r.wolves.map(nm).join(', ')} · Opfer: ${nm(st.q.k)}</div></div>`
+    },
+    wbi: {
+      em: '🤔', name: 'Wer bin ich?', desc: 'Jeder hat eine Figur auf der Stirn – alle sehen sie, nur du nicht. Frag Ja/Nein!', tag: 'Raten · ab 2', c: '#2ee6a6', dur: 240000, mr: 1,
+      make: st => { const ps = players(), m = {}; shuffle(D.wbi).slice(0, ps.length).forEach((w, i) => m[ps[i].id] = w); return { m: enc(JSON.stringify(m), st.qn) } },
+      showIn: () => true,
+      q: (st, my) => {
+        const M = JSON.parse(dec(st.q.m)), mine = M[me.id], done = typeof my === 'number', up = my === 'up';
+        return `<div class="bigcard pop" style="min-height:120px"><div class="k">Du bist …</div><div class="t">${done ? esc(mine) + ' ✅' : up ? esc(mine) + ' 🏳️' : '❓❓❓'}</div></div>${timerBar()}
+          <div class="list">${others(me.id).filter(p => M[p.id]).map(p => `<div><span>${p.em} ${esc(p.name)}</span><b>${esc(M[p.id])}</b></div>`).join('')}</div>
+          ${done || up || !mine ? `<div class="status ok">${done ? 'Gelöst ✓ – hilf den anderen!' : 'Warte auf die anderen'}</div>` : `<form id="gf" class="list"><input type="text" id="gt" placeholder="Dein Tipp …" autocomplete="off"><button class="btn big lime">Raten</button></form><button class="btn alt" data-v="up">🏳️ Aufgeben</button>`}
+          <div class="hint" style="margin-top:8px">Reihum Ja/Nein-Fragen stellen – die anderen antworten laut.</div>`;
+      },
+      bind: (el, st) => { const f = el.querySelector('#gf'); if (!f) return; const M = JSON.parse(dec(st.q.m)); f.onsubmit = e => { e.preventDefault(); const v = f.querySelector('#gt').value; if (guessOk(v, M[me.id] || '')) { setInput(Date.now()); fanfare(); conf(70); fullRender(true) } else { toast('Nein ❌'); buzz(40); f.querySelector('#gt').value = '' } } },
+      resolve: (st, inp) => {
+        const M = JSON.parse(dec(st.q.m)), sol = players().filter(p => typeof inp[p.id] === 'number').sort((a, b) => inp[a.id] - inp[b.id]).map(p => p.id), fail = players().filter(p => !sol.includes(p.id)).map(p => p.id);
+        return { M, sol, drink: fail.map(i => [i, 2, 'nicht erraten']), give: sol.length ? [[sol[0], 3]] : [], pts: sol.slice(0, 1) };
+      },
+      res: (st, r) => `<div class="list">${Object.entries(r.M).map(([id, w]) => `<div><span>${nm(id)}</span><span class="cnt" style="margin-left:auto">${r.sol.includes(id) ? '✅ ' + (r.sol.indexOf(id) + 1) + '.' : '❌'}</span><b>${esc(w)}</b></div>`).join('')}</div>`
+    },
+    bet: {
+      em: '🎰', name: 'Wettbüro', desc: 'Setz Schlücke auf den Ausgang. Richtig = verteilen, falsch = trinken.', tag: 'Glück', c: '#ffb020', dur: 30000, mr: 2,
+      make: st => { const x = pick(st, 'bet', D.bet); return { t: x[0], o: x.slice(1) } },
+      val: (st, v) => ({ o: +v, s: N.betS || 1 }),
+      q: (st, my) => {
+        const q = st.q, cur = my && typeof my === 'object' ? my : null, s = cur ? cur.s : (N.betS || 1);
+        return `<div class="bigcard pop"><div class="k">Wettbüro · Einsatz wählen, dann tippen</div><div class="t">${esc(q.t)}</div></div>${timerBar()}
+          <div class="row" id="stakes" style="justify-content:center;gap:8px;margin:10px 0">${[1, 2, 3, 5].map(n => `<button type="button" class="btn alt ${s === n ? 'on' : ''}" data-s="${n}">${n} 🍺</button>`).join('')}</div>
+          <div class="vote ${q.o.length > 2 ? '' : 'two'}">${q.o.map((o, i) => `<button data-v="${i}" class="${cur && cur.o === i ? 'on' : ''}">${esc(o[0])}<small class="cnt" style="display:block">gewinnt ×${o[2]}</small></button>`).join('')}</div>`;
+      },
+      bind: (el, st) => el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { N.betS = +b.dataset.s; el.querySelectorAll('[data-s]').forEach(x => x.classList.toggle('on', x === b)); buzz(8); const m = N.myIn && N.myIn.r === st.round && N.myIn.v; if (m && typeof m === 'object') setInput({ o: m.o, s: N.betS }) }),
+      resolve: (st, inp) => {
+        const o = st.q.o; let r = Math.random() * o.reduce((s, a) => s + a[1], 0), w = o.length - 1; for (let i = 0; i < o.length; i++) { if (r < o[i][1]) { w = i; break } r -= o[i][1] }
+        const bets = players().filter(p => inp[p.id] && typeof inp[p.id] === 'object' && o[inp[p.id].o]).map(p => ({ id: p.id, o: inp[p.id].o, s: Math.min(5, Math.max(1, inp[p.id].s | 0)) }));
+        const win = bets.filter(b => b.o === w), lose = bets.filter(b => b.o !== w);
+        return { w, bets, drink: lose.map(b => [b.id, b.s, 'falsch gewettet']), give: win.map(b => [b.id, Math.min(30, b.s * o[w][2])]), pts: win.map(b => b.id) };
+      },
+      res: (st, r) => `<div class="bigcard pop"><div class="k">Es fällt …</div><div class="t">${esc(st.q.o[r.w][0])}</div></div><div class="list">${r.bets.length ? r.bets.map(b => `<div><span>${nm(b.id)}</span><span class="cnt" style="margin-left:auto">${esc(st.q.o[b.o][0])}</span><b>${b.o === r.w ? '✅' : '❌'} ${b.s}</b></div>`).join('') : '<div>Keiner hat gewettet 🤷</div>'}</div>`
+    },
     nyecd: {
       em: '⏱️', name: 'Countdown-Modus', desc: 'Läuft bis Mitternacht: jede Minute eine Aufgabe, um 0 Uhr Feuerwerk.', tag: 'Silvester', c: '#ffc83d', noReady: true, noRes: true,
       make: st => ({ t: pick(st, 'cd', deck(D.cd.concat(D.nye), D.mix18, st.cfg.spicy)), names: someNames() }),
@@ -533,8 +623,8 @@
       resolve: () => ({ drink: [] })
     }
   };
-  const GROUPS = [['🗳️ Abstimmen & Enthüllen', ['who', 'never', 'wyr', 'poll', 'whowas']], ['⚔️ Teams & Duelle', ['quiz', 'guess', 'react', 'tap', 'abc']], ['🃏 Bluffen & Taktik', ['imp', 'lie', 'fib', 'quip', 'draw', 'auk']], ['🌪️ Chaos', ['bomb', 'spot', 'bingo', 'cards']], ['🎆 Silvester', ['nyecd', 'vors']]];
-  const MARATHON = ['who', 'never', 'wyr', 'poll', 'quiz', 'guess', 'react', 'tap', 'bomb', 'spot', 'imp', 'lie', 'draw', 'whowas', 'auk', 'quip', 'fib', 'abc'];
+  const GROUPS = [['🗳️ Abstimmen & Enthüllen', ['who', 'never', 'wyr', 'poll', 'whowas']], ['⚔️ Teams & Duelle', ['quiz', 'guess', 'react', 'tap', 'abc']], ['🃏 Bluffen & Taktik', ['imp', 'ww', 'lie', 'fib', 'quip', 'draw', 'auk', 'wbi']], ['🌪️ Chaos', ['bomb', 'spot', 'bingo', 'cards', 'bet']], ['🎆 Silvester', ['nyecd', 'vors']]];
+  const MARATHON = ['who', 'never', 'wyr', 'poll', 'quiz', 'guess', 'react', 'tap', 'bomb', 'spot', 'imp', 'lie', 'draw', 'whowas', 'auk', 'quip', 'fib', 'abc', 'wbi', 'bet'];
   const AUTO_MS = 12000;
 
   function bars(rows) { const mx = Math.max(1, ...rows.map(r => r[1])); return `<div class="res">${rows.map(([l, n]) => `<div class="r"><div class="fill" style="transform:scaleX(${n / mx})"></div><span>${l}</span><span class="n">${n}</span></div>`).join('') || '<div class="cnt">Keine Stimmen</div>'}</div>` }
@@ -615,10 +705,46 @@
     }
     if (N.st && N.st.phase === 'game' && N.st.stage === 'res' && N.lastResRound !== N.st.round) { N.lastResRound = N.st.round; const r = N.st.res || {}; if ((r.drink || []).some(d => d[0] === me.id)) { buzz([80, 60, 80]); beep(220, .3, 'sawtooth') } else { fanfare() } if (r.win === me.team || (r.give || []).some(g => g[0] === me.id)) conf(90) }
     hostTick();
-    if (location.hash.startsWith('#raum-') || location.hash === '#online') render();
+    if (location.hash.startsWith('#raum-') || location.hash.startsWith('#tv-') || location.hash === '#online') render();
   }
   function stKey() { const s = N.st; if (!s) return 'none' + N.status; const q = s.q || {}; return [N.status, s.phase, s.game, s.round, s.stage, q.h, q.n, q.k, q.ph, s.host === me.id, s.auto].join('|') }
+  const TVHIDE = ['imp', 'ww', 'wbi', 'bingo', 'cards', 'draw', 'spot', 'bomb', 'react', 'tap', 'lie'];
+  function tvRender() {
+    const st = N.st;
+    if (N.status !== 'in') { root.innerHTML = `<div class="tv"><div class="bigcard pop"><div class="k">📺 TV-Modus</div><div class="t">${N.status === 'connecting' ? 'Verbinde …' : esc(N.err || 'Nicht verbunden')}</div></div></div>`; N.key = ''; return }
+    const inp = st && st.phase === 'game' ? inputs(st) : {};
+    const sig = [stKey(), players().map(p => p.id + p.name + p.em).join(), JSON.stringify(st && st.sips || {}), Object.keys(inp).join()].join('#');
+    if (sig === N.tvSig) return; N.tvSig = sig; N.key = stKey();
+    let main = '', side = '';
+    if (!st) main = `<div class="bigcard pop"><div class="k">Raum ${esc(N.code)}</div><div class="t">Raum wurde geschlossen</div></div>`;
+    else if (st.phase === 'end') {
+      const A = awards(st);
+      main = `<div class="bigcard pop"><div class="k">🏆 Der Abend</div><div class="t">${A.games} Spiele · ${A.total} Schlucke</div></div><div class="awards">${A.L.map(a => `<div class="aw"><div class="e">${a.em}</div><div><small>${a.t}</small><b>${esc(a.who)}</b><span>${esc(a.n)}</span></div></div>`).join('')}</div>`;
+    } else if (st.phase !== 'game') {
+      main = `<div class="bigcard pop"><div class="k">Mitspielen auf dem Handy</div><div class="t" style="font-size:clamp(20px,2.4vw,34px)">${esc(location.host + location.pathname)}</div><div class="s">Online → Code eingeben</div></div>
+        <div class="codebox"><div class="cnt">Raum-Code</div><div class="c" style="font-size:clamp(80px,14vw,200px)">${esc(N.code)}</div></div>
+        <div class="tvppl">${players().map(p => `<span class="pill on">${p.em} ${esc(p.name)}</span>`).join('') || '<div class="cnt">Noch keiner da …</div>'}</div>`;
+    } else {
+      const g = OG[st.game]; if (!g) return;
+      const head = `<div class="ghead"><div class="em">${g.em}</div><div><h2>${g.name}</h2><p>Runde ${st.qn || 1}</p></div></div>`;
+      if (st.stage === 'q') {
+        let body = ''; const t = document.createElement('div');
+        if (!TVHIDE.includes(st.game)) { try { t.innerHTML = g.q(st, undefined); t.querySelectorAll('textarea,input,form,.list,select,canvas,.hint,.status,#sec,.secret').forEach(x => x.remove()); t.querySelectorAll('button').forEach(b => b.style.pointerEvents = 'none'); body = t.innerHTML } catch (e) { body = '' } }
+        if (!body.trim()) body = `<div class="bigcard pop"><div class="k">${g.name}</div><div class="t">🤫 Schaut auf eure Handys!</div></div>${timerBar()}`;
+        const ps = players();
+        body += `<div class="tvppl">${ps.map(p => `<span class="pill ${inp[p.id] !== undefined ? 'on' : ''}">${p.em} ${esc(p.name)} ${inp[p.id] !== undefined ? '✓' : '…'}</span>`).join('')}</div>`;
+        main = head + body;
+      } else {
+        const r = st.res || {};
+        main = head + `<div class="pop">${g.res ? g.res(st, r) : ''}</div>` + ((r.drink || []).length ? `<div class="list">${r.drink.map(([id, n, why]) => `<div><span>${nm(id)}</span><span class="cnt" style="margin-left:auto">${esc(why || '')}</span><b>🍺 ${sipN(n, st.cfg.f)}</b></div>`).join('')}</div>` : '') + ((r.give || []).length ? `<div class="list">${r.give.map(([id, n]) => `<div><span>${nm(id)}</span><span class="cnt" style="margin-left:auto">verteilt</span><b>🎁 ${sipN(n, st.cfg.f)}</b></div>`).join('')}</div>` : '');
+      }
+      side = leaderboard(st);
+    }
+    root.innerHTML = `<div class="tv"><div class="row" style="justify-content:space-between;margin-bottom:12px"><span class="pill">📺 TV · Raum <b style="color:var(--lime);font-family:Unbounded">${esc(N.code)}</b></span><button class="pill" id="tvx">✕</button></div><div class="tvmain"><div id="tvc">${main}</div><div>${side}</div></div></div>`;
+    root.querySelector('#tvx').onclick = () => { leave(); N.tv = false; location.hash = 'online' };
+  }
   function render() {
+    if (N.tv) return tvRender();
     if (N.status !== 'in') { root.innerHTML = setupView(); bindSetup(); N.key = ''; return }
     if (!N.st) { root.innerHTML = `<button class="back" id="lv">← Raum verlassen</button><section class="box"><h2>Raum ${esc(N.code)} wurde geschlossen</h2><p class="hint">Der Host hat den Raum beendet.</p></section>`; root.querySelector('#lv').onclick = () => { leave(); go('online'); render() }; return }
     const k = stKey(); if (k !== N.key) fullRender(); else live();
@@ -627,11 +753,12 @@
     const old = root.querySelector('#og'); if (old && old._clean) old._clean();
     N.key = stKey(); const st = N.st;
     root.innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:10px"><button class="back" id="lv" style="margin:0">← Verlassen</button>
-      <div class="row" style="gap:6px"><span class="pill"><span class="conn" id="cdot"></span> Raum <b style="color:var(--lime);font-family:Unbounded">${esc(N.code)}</b></span><button class="pill" id="share">🔗</button></div></div>
+      <div class="row" style="gap:6px"><span class="pill"><span class="conn" id="cdot"></span> Raum <b style="color:var(--lime);font-family:Unbounded">${esc(N.code)}</b></span><button class="pill" id="share">🔗</button><button class="pill" id="tvb">📺</button></div></div>
       <div id="og"></div><div id="olive" style="margin-top:14px"></div>
       <div class="row" style="justify-content:center;margin-top:14px;gap:8px">${['🍻', '🔥', '😂', '💀', '🥴', '❤️'].map(e => `<button class="pill" data-emo="${e}" style="font-size:20px">${e}</button>`).join('')}</div>`;
     root.querySelector('#lv').onclick = () => { leave(); location.hash = 'online' };
     root.querySelector('#share').onclick = share;
+    root.querySelector('#tvb').onclick = () => { const u = location.origin + location.pathname + '#tv-' + N.code; try { navigator.clipboard.writeText(u) } catch (e) { } toast('📺 TV-Link kopiert – am Fernseher öffnen'); };
     root.querySelectorAll('[data-emo]').forEach(b => b.onclick = () => { emit({ k: 'emo', e: b.dataset.emo }); buzz(10) });
     const og = root.querySelector('#og');
     if (st.phase === 'end') endView(og); else if (st.phase !== 'game') lobbyView(og); else gameView(og);
@@ -669,7 +796,7 @@
     const ps = players(); const rows = ps.map(p => [p, st.sips && st.sips[p.id] || 0, st.pts && st.pts[p.id] || 0]).sort((a, b) => b[1] - a[1]);
     const g = OG[st.game];
     return `<section class="box"><div class="secttl"><h2 style="font-size:16px">🥃 Schluck-Konto</h2>${g && g.team ? `<div class="row" style="gap:6px"><span class="pill" style="color:var(--A)">${TEAM.A.e} ${st.tp && st.tp.A || 0}</span><span class="pill" style="color:var(--B)">${TEAM.B.e} ${st.tp && st.tp.B || 0}</span></div>` : ''}</div>
-      <div class="lb">${rows.map(([p, s, pt], i) => `<div><span>${i === 0 && s ? '🏆' : ''}${p.em}</span>${esc(p.name)}${p.id === me.id ? ' <span class="me" style="color:var(--lime);font-size:11px">DU</span>' : ''}${pt ? `<span class="cnt">⭐${pt}</span>` : ''}<b>${s}</b></div>`).join('')}</div></section>`;
+      <div class="lb">${rows.map(([p, s, pt], i) => `<div><span>${i === 0 && s ? '🏆' : ''}${p.em}</span><span style="color:${safeCol(p.col) || 'inherit'}">${esc(p.name)}</span>${p.id === me.id ? ' <span class="me" style="color:var(--lime);font-size:11px">DU</span>' : ''}${pt ? `<span class="cnt">⭐${pt}</span>` : ''}<b>${s}</b></div>`).join('')}</div></section>`;
   }
   function teamsHTML() {
     const ps = players();
@@ -740,7 +867,7 @@
       og.querySelector('#back').onclick = () => { const s = clone(N.st); s.phase = 'lobby'; pubState(s) };
       og.querySelector('#reset').onclick = () => { if (!confirm('Alle Schlucke & Punkte auf 0 setzen?')) return; const s = clone(N.st); Object.assign(s, { phase: 'lobby', sips: {}, pts: {}, tp: { A: 0, B: 0 }, stat: {}, games: 0, names: {} }); pubState(s) };
     }
-    if (N.lastEnd !== st.v) { N.lastEnd = st.v; conf(160); fanfare() }
+    if (N.lastEnd !== st.v) { N.lastEnd = st.v; conf(160); fanfare(); try { const h = store.get('hist', []) || []; const w = A.rank[0]; h.push({ t: Date.now(), g: A.games, s: A.total, w: w ? w[0].replace(/<[^>]*>/g, '') : '' }); store.set('hist', h.slice(-30)) } catch (e) { } }
   }
   async function shareImg(A) {
     const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d');
@@ -797,7 +924,9 @@
       <div class="hero" style="padding:22px"><div class="emo" style="font-size:90px">📲</div><h1 style="font-size:clamp(34px,9vw,56px)">ONLINE<span>SPIELEN.</span></h1><p>Einer erstellt den Raum, alle anderen treten mit dem Code bei. Jeder spielt am eigenen Handy.</p></div>
       <section class="box"><div class="secttl"><h2>Du</h2></div>
         <div class="row"><input type="text" id="myName" maxlength="16" placeholder="Dein Name" value="${esc(me.name)}" autocomplete="off"></div>
-        <div class="emopick" id="emo">${EMO.map(e => `<button class="${e === me.em ? 'on' : ''}" data-e="${e}">${e}</button>`).join('')}</div></section>
+        <div class="emopick" id="emo">${EMO.map(e => `<button class="${e === me.em ? 'on' : ''}" data-e="${e}">${e}</button>`).join('')}</div>
+        <div class="row" id="colp" style="gap:8px;margin-top:10px">${COLS.map(c => `<button type="button" data-c="${c}" style="width:34px;height:34px;border-radius:50%;background:${c};border:3px solid ${c === me.col ? '#fff' : 'transparent'};box-shadow:0 0 10px ${c}"></button>`).join('')}</div></section>
+      ${(store.get('hist', []) || []).length ? `<section class="box"><div class="secttl"><h2>📜 Eure Abende</h2></div><div class="list">${store.get('hist', []).slice().reverse().slice(0, 8).map(h => `<div><span>${new Date(h.t).toLocaleDateString('de-AT')}</span><span class="cnt" style="margin-left:auto">${h.g} Spiele · ${h.s} Schlucke</span><b>🏆 ${esc(h.w || '–')}</b></div>`).join('')}</div></section>` : ''}
       <section class="box"><div class="secttl"><h2>Beitreten</h2></div>
         <form class="row" id="joinF"><input type="text" class="code" id="code" maxlength="4" placeholder="CODE" value="${esc(pre)}" autocomplete="off" autocapitalize="characters"><button class="btn lime big" style="width:auto;flex:none">Los</button></form></section>
       <button class="btn huge" id="create">👑 Neuen Raum erstellen</button>
@@ -809,6 +938,7 @@
     const nameOk = () => { const v = root.querySelector('#myName').value.trim(); if (!v) { toast('Gib zuerst deinen Namen ein'); root.querySelector('#myName').focus(); return false } me.name = v.slice(0, 16); saveMe(); return true };
     root.querySelector('#myName').oninput = e => { me.name = e.target.value.trim().slice(0, 16); saveMe() };
     root.querySelector('#emo').onclick = e => { const b = e.target.closest('button'); if (!b) return; me.em = b.dataset.e; saveMe(); root.querySelectorAll('#emo button').forEach(x => x.classList.toggle('on', x === b)) };
+    root.querySelector('#colp').onclick = e => { const b = e.target.closest('button'); if (!b) return; me.col = b.dataset.c; saveMe(); root.querySelectorAll('#colp button').forEach(x => x.style.borderColor = x === b ? '#fff' : 'transparent') };
     root.querySelector('#joinF').onsubmit = async e => { e.preventDefault(); if (!nameOk()) return; const c = root.querySelector('#code').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) return toast('Code hat 4 Buchstaben'); if (N.status === 'connecting') return; await connectRoom(c, false) };
     root.querySelector('#create').onclick = async () => {
       if (!nameOk() || N.status === 'connecting') return; const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; const code = Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('');
@@ -822,7 +952,13 @@
     try { await navigator.clipboard.writeText(text + ' ' + url); toast('Link kopiert – ab in die Gruppe!') } catch (e) { toast('Code: ' + N.code) }
   }
 
+  VIEWS.tv = code => {
+    if (N.status === 'in' && N.code !== code) leave();
+    N.tv = true; N.tvSig = ''; render();
+    if (N.status === 'idle') connectRoom(code, false);
+  };
   VIEWS.online = (code) => {
+    if (N.tv) { leave(); N.tv = false }
     if (N.status === 'in') { if (code && code !== N.code) { leave() } else { N.key = ''; render(); return } }
     render();
     if (code && me.name && N.status === 'idle') connectRoom(code, false);

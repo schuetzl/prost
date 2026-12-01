@@ -182,3 +182,19 @@ D.fib = [
 ];
 D.cats = ["Stadt","Land","Tier","Beruf","Essen","Getränk","Promi","Automarke","Pflanze","Fluss","Vorname","Film","Superheld","Sportart","Schulfach","Videospiel","Körperteil","Kleidungsstück","Musikinstrument","Gemüse"];
 D.fib[16][0] = "Die Hauptstadt von Kasachstan heißt ___.";
+
+D.wbi=["Arnold Schwarzenegger","Mozart","Falco","Shrek","Homer Simpson","SpongeBob","Pikachu","Super Mario","Harry Potter","Darth Vader","Batman","Spider-Man","Cristiano Ronaldo","Lionel Messi","Taylor Swift","Elon Musk","Einstein","Napoleon","Cleopatra","Sissi","Dracula","Rotkäppchen","Pippi Langstrumpf","Biene Maja","Der Grinch","Santa Claus","Das Christkind","Krampus","Jesus","Albert Einstein","Michael Jackson","Rihanna","Eminem","Beyoncé","Lady Gaga","Billie Eilish","Ed Sheeran","Mickey Maus","Donald Duck","Bugs Bunny","Garfield","Winnie Puuh","Olaf","Elsa","Simba","Nemo","Woody","Buzz Lightyear","Gandalf","Frodo","Yoda","Iron Man","Hulk","Thor","Joker","Lara Croft","Sonic","Link","Steve (Minecraft)","Creeper","Kermit","Miss Piggy","Mr. Bean","Bob der Baumeister","Käpt’n Blaubär","Maus (Sendung mit der)","Hans Moser","Niki Lauda","Marcel Hirscher","David Alaba","Conchita Wurst","Andreas Gabalier","Wolfgang Ambros","Red Bull","Mozartkugel","Kebab","Pizza Margherita","Aperol Spritz","Jägermeister","Bierzelt","Wiener Schnitzel"].filter((x,i,a)=>a.indexOf(x)===i);
+D.bet=[
+["🪙 Münzwurf",["Kopf",1,2],["Zahl",1,2]],
+["🎲 Würfel: gerade oder ungerade?",["Gerade",1,2],["Ungerade",1,2]],
+["🎲 Würfel: Zahl über 3?",["1–3",1,2],["4–6",1,2]],
+["🎰 Roulette-Farbe",["🔴 Rot",18,2],["⚫ Schwarz",18,2],["🟢 Grün",1,12]],
+["🎲 Würfel: eine 6?",["Ja",1,6],["Nein",5,1]],
+["🃏 Gezogene Kartenfarbe",["♥️ Herz",1,4],["♦️ Karo",1,4],["♠️ Pik",1,4],["♣️ Kreuz",1,4]],
+["🎡 Glücksrad",["🟥 Rot",4,2],["🟦 Blau",4,2],["🟨 Gold",1,6]],
+["🪙 Zwei Münzen: gleich?",["Gleich",1,2],["Verschieden",1,2]],
+["🎲🎲 Zwei Würfel: Summe",["unter 7",15,2],["genau 7",6,5],["über 7",15,2]],
+["🎰 Roulette: Drittel",["1–12",12,3],["13–24",12,3],["25–36",12,3],["0",1,12]],
+["🃏 Karte: Bild oder Zahl?",["Bild",3,3],["Zahl",10,1]],
+["🪙 Dreimal Münze: alle gleich?",["Ja",1,4],["Nein",3,1]]
+];

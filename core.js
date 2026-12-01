@@ -132,11 +132,13 @@ function go(where) {
   else location.hash = where;
 }
 function route() {
+  document.body.classList.toggle('istv', location.hash.startsWith('#tv-'));
   const h = location.hash.slice(1);
   window.stopOffline && stopOffline();
   if (!h) return show('home');
   if (h === 'spiele') { VIEWS.offlineList(); return show('offline') }
   if (h.startsWith('spiel-')) { if (VIEWS.offlineGame(h.slice(6))) return show('game'); return go('offline') }
+  if (h.startsWith('tv-')) { VIEWS.tv(h.slice(3).toUpperCase()); return show('online') }
   if (h === 'online' || h.startsWith('raum-')) { VIEWS.online(h.startsWith('raum-') ? h.slice(5).toUpperCase() : null); return show('online') }
   show('home');
 }
