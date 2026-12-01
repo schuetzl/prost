@@ -5,11 +5,12 @@
   const EMO = ['🍺', '🍷', '🥃', '🍾', '🍹', '😈', '🤠', '👑', '🦄', '🐸', '🐷', '🦊', '🐻', '🔥', '💀', '🤡', '👽', '🦖', '🐙', '🍕'];
   const TEAM = { A: { n: 'Raketen', e: '🚀' }, B: { n: 'Böller', e: '🧨' } };
   const rid = n => { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < n; i++)s += a[Math.floor(Math.random() * a.length)]; return s };
-  const me = Object.assign({ id: rid(10), name: '', em: rnd(EMO), team: Math.random() < .5 ? 'A' : 'B' }, store.get('me', {}));
-  const saveMe = () => store.set('me', { id: me.id, name: me.name, em: me.em, team: me.team });
+  const me = Object.assign({ id: rid(10), name: '', em: rnd(EMO), team: Math.random() < .5 ? 'A' : 'B', cu: [] }, store.get('me', {}));
+  if (!Array.isArray(me.cu)) me.cu = [];
+  const saveMe = () => store.set('me', { id: me.id, name: me.name, em: me.em, team: me.team, cu: me.cu });
   saveMe();
 
-  const N = { cli: null, code: null, base: '', st: null, P: {}, conn: false, myIn: null, key: '', roundSeen: {}, hostGone: 0, status: 'idle', err: '' };
+  const N = { cli: null, code: null, base: '', st: null, P: {}, conn: false, myIn: null, key: '', roundSeen: {}, hostGone: 0, status: 'idle', err: '', draw: { r: -1, s: [] } };
   const root = $('#v-online');
 
   /* ---------- Netz ---------- */
@@ -59,7 +60,7 @@
     else if (tp === N.base + 'ev') { try { onEv(JSON.parse(s)) } catch (e) { } return }
     if (!quiet) onChange();
   }
-  function pubMe() { if (!N.cli) return; N.cli.publish(N.base + 'p/' + me.id, JSON.stringify({ id: me.id, name: me.name.slice(0, 16), em: me.em, team: me.team, in: N.myIn, ts: Date.now() }), { retain: true, qos: 1 }) }
+  function pubMe() { if (!N.cli) return; N.cli.publish(N.base + 'p/' + me.id, JSON.stringify({ id: me.id, name: me.name.slice(0, 16), em: me.em, team: me.team, cu: me.cu.slice(0, 40), in: N.myIn, ts: Date.now() }), { retain: true, qos: 1 }) }
   function pubState(st) { if (!N.cli) return; st.v = (N.st && N.st.v || 0) + 1; N.st = st; N.cli.publish(N.base + 'state', JSON.stringify(st), { retain: true, qos: 1 }); onChange() }
   function emit(o) { N.cli && N.cli.publish(N.base + 'ev', JSON.stringify(o), { qos: 0 }) }
   function setInput(v) { if (!N.st) return; N.myIn = { r: N.st.round, v, t: Date.now() }; N.P[me.id] = Object.assign({}, N.P[me.id] || {}, { id: me.id, name: me.name, em: me.em, team: me.team, in: N.myIn }); pubMe(); live() }
@@ -85,6 +86,20 @@
   function inputs(st = N.st) { const o = {}; players().forEach(p => { if (p.in && p.in.r === st.round) o[p.id] = p.in.v }); return o }
   const obf = (n, r) => btoa(String(n * 7 + 13 + r));
   const deob = (s, r) => (Number(atob(s)) - 13 - r) / 7;
+  const enc = (s, salt) => btoa(unescape(encodeURIComponent(salt + '|' + s))).split('').reverse().join('');
+  const dec = z => { try { const s = decodeURIComponent(escape(atob(String(z).split('').reverse().join('')))); return s.slice(s.indexOf('|') + 1) } catch (e) { return '' } };
+  const hashStr = s => { let h = 1779033703; for (let i = 0; i < s.length; i++) { h = Math.imul(h ^ s.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19 } return h >>> 0 };
+  const srand = seed => { let a = hashStr(String(seed)); return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } };
+  const sshuffle = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a };
+  const norm = s => String(s || '').toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]/g, '');
+  function lev(a, b) { const m = a.length, n = b.length; if (Math.abs(m - n) > 2) return 9; let p = Array.from({ length: n + 1 }, (_, j) => j); for (let i = 1; i <= m; i++) { const c = [i]; for (let j = 1; j <= n; j++)c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = c } return p[n] }
+  const guessOk = (g, w) => { const a = norm(g), b = norm(w); return !!a && (a === b || (b.length > 4 && lev(a, b) <= 1)) };
+  /* eigene Insider aller Spieler */
+  const cust = k => players().flatMap(p => (Array.isArray(p.cu) ? p.cu : []).filter(c => c && c.k === k && c.t).map(c => String(c.t).slice(0, 200)));
+  const rot = st => { const ps = players(); return ps.length ? ps[((st.qn || 1) - 1) % ps.length].id : me.id };
+  const adv = (st, ph, dur) => { const s = clone(st); s.round++; s.q.ph = ph; s.t0 = Date.now(); s.dur = dur || 0; return s };
+  const others = id => players().filter(p => p.id !== id);
+  const allIn = (ids, inp) => ids.length > 0 && ids.every(id => inp[id] !== undefined);
   function pick(st, key, arr) {
     st.used = st.used || {}; let u = st.used[key] || []; if (u.length >= arr.length) u = [];
     let i; do { i = Math.floor(Math.random() * arr.length) } while (u.includes(i) && u.length < arr.length);
@@ -95,19 +110,61 @@
   }
   const someNames = () => shuffle(players().map(p => p.name)).slice(0, 3);
 
+  /* ---------- Helfer für neue Spiele ---------- */
+  function mkWho(id, em, name, desc, tag, c, src) {
+    const toV = (st, inp) => { const s2 = adv(st, 'v', 100000); s2.q.a = shuffle(Object.entries(inp).filter(([, v]) => typeof v === 'string' && v.trim())).map(([pid, t]) => ({ t: t.slice(0, 140), z: enc(pid, st.round) })); return s2 };
+    return {
+      em, name, desc, tag, c, dur: 90000, mr: 1,
+      make: st => ({ ph: 'w', t: pick(st, id, src()) }),
+      q: (st, my) => {
+        const q = st.q;
+        if (q.ph === 'w') return `<div class="bigcard pop"><div class="k">${esc(name)} · anonym</div><div class="t">${esc(q.t)}</div></div>${timerBar()}` + (typeof my === 'string' ? `<div class="status ok">Abgeschickt ✓ – warte auf die anderen</div>` : `<form id="wf" class="list"><textarea id="wt" maxlength="140" rows="3" placeholder="Deine Antwort … (bleibt geheim)"></textarea><button class="btn big lime">Abschicken</button></form>`);
+        const mine = my && typeof my === 'object' ? my : {};
+        return `<div class="bigcard pop" style="min-height:100px"><div class="k">Wer hat was geschrieben?</div><div class="t" style="font-size:18px">${esc(q.t)}</div></div>${timerBar()}
+          <div class="list">${q.a.map((a, i) => { const own = dec(a.z) === me.id; return `<div class="wrow"><div class="wt">„${esc(a.t)}“</div>${own ? '<span class="pill on">deins</span>' : `<select data-i="${i}"><option value="">wer war’s?</option>${others(me.id).map(p => `<option value="${p.id}" ${mine[i] === p.id ? 'selected' : ''}>${p.em} ${esc(p.name)}</option>`).join('')}</select>`}</div>` }).join('')}</div>`;
+      },
+      bind: (el, st) => {
+        const f = el.querySelector('#wf'); if (f) f.onsubmit = e => { e.preventDefault(); const v = f.querySelector('#wt').value.trim(); if (!v) return toast('Schreib was'); setInput(v.slice(0, 140)); fullRender(true) };
+        el.querySelectorAll('select[data-i]').forEach(s => s.onchange = () => { const cur = N.myIn && N.myIn.r === st.round && N.myIn.v && typeof N.myIn.v === 'object' ? Object.assign({}, N.myIn.v) : {}; if (s.value) cur[s.dataset.i] = s.value; else delete cur[s.dataset.i]; setInput(cur); buzz(8) });
+      },
+      host: (st, inp) => { if (st.q.ph !== 'w') return null; const ps = players(); return ps.length > 1 && ps.every(p => typeof inp[p.id] === 'string') ? toV(st, inp) : null },
+      ready: (st, inp) => st.q.ph === 'v' && players().every(p => { const need = st.q.a.filter(a => dec(a.z) !== p.id && pById(dec(a.z))).length; const v = inp[p.id]; return need === 0 || (v && typeof v === 'object' && Object.keys(v).length >= need) }),
+      timeout: (st, inp) => st.q.ph === 'w' ? (Object.values(inp).filter(v => typeof v === 'string').length >= 2 ? toV(st, inp) : 'resolve') : 'resolve',
+      resolve: (st, inp) => {
+        if (st.q.ph === 'w') return { none: true, drink: [] };
+        const au = st.q.a.map(a => dec(a.z)), sc = {}, hit = st.q.a.map(() => []);
+        players().forEach(p => { sc[p.id] = 0; const v = inp[p.id] && typeof inp[p.id] === 'object' ? inp[p.id] : {}; au.forEach((aid, i) => { if (aid !== p.id && v[i] === aid) { sc[p.id]++; hit[i].push(p.id) } }) });
+        const vals = Object.values(sc); const mn = Math.min(...vals), mx = Math.max(...vals);
+        const drink = mn === mx ? [] : Object.keys(sc).filter(i => sc[i] === mn).map(i => [i, 2, 'schlecht geraten']);
+        const give = [], stat = []; au.forEach((aid, i) => { if (pById(aid) && !hit[i].length && players().length > 2) { give.push([aid, 2]); stat.push(['poker', aid, 1]) } });
+        return { au, hit, drink, give, stat, pts: mx > 0 ? Object.keys(sc).filter(i => sc[i] === mx) : [] };
+      },
+      res: (st, r) => r.none ? `<div class="drink" style="background:var(--card2)">Zu wenig Antworten 🤷</div>` : `<div class="list">${st.q.a.map((a, i) => `<div style="flex-direction:column;align-items:flex-start;gap:4px"><span>„${esc(a.t)}“</span><span class="cnt" style="text-align:left">✍️ ${nm(r.au[i])} · ${r.hit[i].length ? '🎯 ' + r.hit[i].map(id => (pById(id) || {}).em || '').join(' ') : '🫥 keiner hat’s erraten'}</span></div>`).join('')}</div>`
+    };
+  }
+  function bingoCard(st) { const r = srand(st.q.seed + me.id); const items = [...new Set(deck(D.bingo, D.bingo18, st.cfg.spicy))]; return sshuffle(items, r).slice(0, 16) }
+  function bingoMarks(st) { return store.get('bingo_' + st.q.seed, []) }
+  const LINES = [...[0, 1, 2, 3].map(i => [0, 1, 2, 3].map(j => i * 4 + j)), ...[0, 1, 2, 3].map(j => [0, 1, 2, 3].map(i => i * 4 + j)), [0, 5, 10, 15], [3, 6, 9, 12]];
+  function bingoLine(m) { return Array.isArray(m) && LINES.some(l => l.every(i => m.includes(i))) }
+  function syncDraw() { if (N.st && N.draw.r !== N.st.round) N.draw = { r: N.st.round, s: [] } }
+  function stStyle(x, s, W) { x.strokeStyle = s.c; x.lineWidth = s.w * W / 800; x.lineCap = x.lineJoin = 'round' }
+  function drawSeg(x, s, x1, y1, x2, y2, W) { stStyle(x, s, W); x.beginPath(); x.moveTo(x1 * W, y1 * W); x.lineTo(x2 * W, y2 * W); x.stroke() }
+  function drawStroke(x, s, W) { if (!s || !Array.isArray(s.p) || s.p.length < 4) return; stStyle(x, s, W); x.beginPath(); x.moveTo(s.p[0] * W, s.p[1] * W); for (let i = 2; i < s.p.length; i += 2)x.lineTo(s.p[i] * W, s.p[i + 1] * W); x.stroke() }
+  function drawAll(cv) { if (!cv) return; syncDraw(); const x = cv.getContext('2d'); x.fillStyle = '#15101f'; x.fillRect(0, 0, cv.width, cv.height); N.draw.s.forEach(s => drawStroke(x, s, cv.width)) }
+
   /* ---------- Online-Spiele ---------- */
   const OG = {
     who: {
       em: '👉', name: 'Wer würde eher', desc: 'Alle stimmen geheim ab – jede Stimme ist ein Schluck.', tag: 'Abstimmung', c: '#5b7cff',
-      make: st => ({ t: pick(st, 'who', deck(D.who, D.who18, st.cfg.spicy)) }),
+      make: st => { const c = cust('who'); return { t: pick(st, 'who' + c.length, deck(D.who.concat(c, c, c), D.who18, st.cfg.spicy)) } },
       q: (st, my) => `<div class="bigcard pop ${D.who18.includes(st.q.t) ? 'spicy' : ''}"><div class="k">Abstimmung · geheim</div><div class="t">${esc(st.q.t)}</div></div>
         <div class="vote">${players().map(p => `<button data-v="${p.id}" class="${my === p.id ? 'on' : ''}"><span style="font-size:22px">${p.em}</span>${esc(p.name)}${p.id === me.id ? ' (du)' : ''}</button>`).join('')}</div>`,
-      resolve: (st, inp) => { const c = {}; Object.values(inp).forEach(v => { if (pById(v)) c[v] = (c[v] || 0) + 1 }); return { c, drink: Object.entries(c).map(([id, n]) => [id, n, n + ' Stimme' + (n > 1 ? 'n' : '')]) } },
+      resolve: (st, inp) => { const c = {}; Object.values(inp).forEach(v => { if (pById(v)) c[v] = (c[v] || 0) + 1 }); return { c, stat: Object.entries(c).map(([id, n]) => ['voted', id, n]), drink: Object.entries(c).map(([id, n]) => [id, n, n + ' Stimme' + (n > 1 ? 'n' : '')]) } },
       res: (st, r) => bars(Object.entries(r.c).sort((a, b) => b[1] - a[1]).map(([id, n]) => [nm(id), n]))
     },
     never: {
       em: '🙊', name: 'Ich hab noch nie', desc: 'Geheim antworten – dann sieht jeder, wer’s schon gemacht hat.', tag: 'Enthüllung', c: '#c8ff3d',
-      make: st => ({ t: pick(st, 'never', deck(D.never, D.never18, st.cfg.spicy)) }),
+      make: st => { const c = cust('never'); return { t: pick(st, 'never' + c.length, deck(D.never.concat(c, c, c), D.never18, st.cfg.spicy)) } },
       q: (st, my) => `<div class="bigcard pop ${D.never18.includes(st.q.t) ? 'spicy' : ''}"><div class="k">Ehrlich sein!</div><div class="t">${esc(st.q.t)}</div></div>
         <div class="choice"><button class="btn big ${my === true ? 'lime' : 'alt'}" data-v="true">🍺 Hab ich schon</button><button class="btn big ${my === false ? 'lime' : 'alt'}" data-v="false">😇 Noch nie</button></div>`,
       resolve: (st, inp) => { const y = Object.keys(inp).filter(id => inp[id] === true); const drink = y.length === 1 ? [[y[0], 3, 'Einzige/r! 👀']] : y.map(id => [id, 1, 'schon gemacht']); return { y, n: Object.keys(inp).length, drink } },
@@ -123,8 +180,8 @@
     },
     quiz: {
       em: '🧠', name: 'Quiz-Duell', desc: 'Team gegen Team. Falsch = trinken, schnellste richtige Antwort verteilt.', tag: 'Teams · 20 s', c: '#2ff3e0', dur: 20000, team: true,
-      make: (st) => { const x = pick(st, 'quiz', D.quiz); const o = shuffle(x.slice(1)); return { t: x[0], o, z: obf(o.indexOf(x[1]), st.round) } },
-      q: (st, my) => `<div class="bigcard pop" style="min-height:150px"><div class="k">Frage ${st.qn || ''}</div><div class="t">${esc(st.q.t)}</div></div>${timerBar()}
+      make: (st) => { const cq = cust('quiz').map(t => t.split('|').map(x => x.trim()).filter(Boolean)).filter(a => a.length >= 3).map(a => a.slice(0, 5)); const x = cq.length && Math.random() < .4 ? pick(st, 'cquiz' + cq.length, cq) : pick(st, 'quiz', D.quiz); const o = shuffle(x.slice(1)); return { t: x[0], o, own: cq.includes(x), z: obf(o.indexOf(x[1]), st.round) } },
+      q: (st, my) => `<div class="bigcard pop" style="min-height:150px"><div class="k">${st.q.own ? '✍️ Insider-Frage' : 'Frage ' + (st.qn || '')}</div><div class="t">${esc(st.q.t)}</div></div>${timerBar()}
         <div class="vote">${st.q.o.map((o, i) => `<button data-v="${i}" class="${my === i ? 'on' : ''}" ${my !== undefined && my !== null ? 'disabled' : ''}>${'ABCD'[i]} · ${esc(o)}</button>`).join('')}</div>`,
       resolve: (st, inp) => {
         const ans = deob(st.q.z, st.round), ps = players(); const ok = ps.filter(p => inp[p.id] === ans).map(p => p.id);
@@ -208,7 +265,7 @@
         return null;
       },
       noReady: true,
-      resolve: (st) => ({ loser: st.q.h, drink: [[st.q.h, 3, 'BOOM 💥']] }),
+      resolve: (st) => ({ loser: st.q.h, stat: [['boom', st.q.h, 1]], drink: [[st.q.h, 3, 'BOOM 💥']] }),
       res: (st, r) => `<div class="bomb">💥</div><div class="drink">BOOM bei ${nm(r.loser)}!</div>`
     },
     spot: {
@@ -231,14 +288,178 @@
       resolve: (st, inp) => { const others = players().filter(p => p.id !== st.q.h); const no = others.filter(p => inp[p.id] === 'no').length; const failed = no > others.length / 2; return { failed, no, n: others.length, drink: failed ? [[st.q.h, 3, 'gekniffen']] : [], give: failed ? [] : [[st.q.h, 2]] } },
       res: (st, r) => `<div class="drink" style="${r.failed ? '' : 'background:var(--card2)'}">${r.failed ? `Gekniffen! ${nm(st.q.h)} trinkt.` : `Respekt! ${nm(st.q.h)} hat’s durchgezogen.`}<small>${r.no} von ${r.n} sagen „gekniffen“</small></div>`
     },
+    poll: {
+      em: '📊', name: 'Umfrage', desc: 'Jeder wählt geheim. Wer nicht bei der Mehrheit ist, trinkt.', tag: 'Mehrheit', c: '#ffc83d', num: true,
+      make: st => { const x = pick(st, 'poll', D.poll); return { t: x[0], o: x.slice(1) } },
+      q: (st, my) => `<div class="bigcard pop" style="min-height:150px"><div class="k">Umfrage · Minderheit trinkt ${sipsTxt(2, st.cfg.f)}</div><div class="t">${esc(st.q.t)}</div></div>
+        <div class="vote ${st.q.o.length > 2 ? '' : 'two'}">${st.q.o.map((o, i) => `<button data-v="${i}" class="${my === i ? 'on' : ''}">${esc(o)}</button>`).join('')}</div>`,
+      resolve: (st, inp) => {
+        const c = st.q.o.map(() => []); Object.entries(inp).forEach(([id, v]) => { if (c[v]) c[v].push(id) });
+        const mx = Math.max(...c.map(x => x.length)); const drink = [];
+        if (mx > 0) c.forEach(ids => { if (ids.length < mx) ids.forEach(id => drink.push([id, 2, 'Minderheit'])) });
+        return { c, drink };
+      },
+      res: (st, r) => bars(st.q.o.map((o, i) => [esc(o) + `<span class="cnt" style="margin-left:6px">${r.c[i].map(id => (pById(id) || {}).em || '').join('')}</span>`, r.c[i].length]))
+    },
+    imp: {
+      em: '🕵️', name: 'Imposter', desc: 'Alle kennen das Wort – nur einer nicht. Findet ihn!', tag: 'Bluffen · ab 3', c: '#ff4d4d', mr: 1,
+      make: st => { const ps = players(); const x = pick(st, 'imp', D.imp); return { ph: 'talk', cat: x[0], w: enc(x[1], st.qn), iz: enc(rnd(ps).id, st.qn), s: rnd(ps).id } },
+      showIn: st => st.q.ph === 'v',
+      q: (st, my) => {
+        const q = st.q, imp = dec(q.iz) === me.id;
+        if (q.ph === 'talk') return `<div class="bigcard secret pop" id="sec"><div class="hide"><div class="k">Geheim</div><div class="t">👁️ Gedrückt halten</div><div class="s">Keiner darf mitschauen!</div></div>
+          <div class="show">${imp ? `<div class="k">Du bist der</div><div class="t" style="color:var(--red)">IMPOSTER 🤫</div><div class="s">Kategorie: <b>${esc(q.cat)}</b> – bluff dich durch!</div>` : `<div class="k">Dein Wort · ${esc(q.cat)}</div><div class="t">${esc(dec(q.w))}</div><div class="s">Einer von euch kennt es nicht.</div>`}</div></div>
+          <div class="list"><div><span>1️⃣ Reihum sagt jeder <b>ein</b> Wort zum Begriff – nicht zu offensichtlich!</span></div><div><span>2️⃣ ${nm(q.s)} fängt an.</span></div><div><span>3️⃣ Dann stimmt ihr ab, wer der Imposter ist.</span></div></div>`;
+        return `<div class="bigcard pop" style="min-height:120px"><div class="k">Abstimmung · ${esc(q.cat)}</div><div class="t">Wer ist der Imposter?</div></div>${timerBar()}
+          <div class="vote">${others(me.id).map(p => `<button data-v="${p.id}" class="${my === p.id ? 'on' : ''}"><span style="font-size:22px">${p.em}</span>${esc(p.name)}</button>`).join('')}</div>`;
+      },
+      bind: el => { const s = el.querySelector('#sec'); if (!s) return; const on = e => { e.preventDefault(); s.classList.add('open'); buzz(10) }, off = () => s.classList.remove('open'); s.addEventListener('pointerdown', on); ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => s.addEventListener(t, off)); s.addEventListener('contextmenu', e => e.preventDefault()) },
+      hostBtns: st => st.q.ph === 'talk' ? [['🗳️ Abstimmen', () => pubState(adv(N.st, 'v', 45000))]] : [],
+      ready: (st, inp) => st.q.ph === 'v' && players().every(p => inp[p.id] !== undefined),
+      timeout: st => st.q.ph === 'v' ? 'resolve' : null,
+      resolve: (st, inp) => {
+        const imp = dec(st.q.iz), word = dec(st.q.w), c = {}; Object.values(inp).forEach(v => { if (pById(v)) c[v] = (c[v] || 0) + 1 });
+        const mx = Math.max(0, ...Object.values(c)); const top = Object.keys(c).filter(id => c[id] === mx);
+        const caught = mx > 0 && top.length === 1 && top[0] === imp;
+        const drink = caught ? [[imp, 3, 'erwischt 🚨']] : players().filter(p => p.id !== imp).map(p => [p.id, 2, 'Imposter entkommen']);
+        return { imp, word, c, caught, drink, give: caught ? [] : [[imp, 3]], stat: caught ? [['caught', imp, 1]] : [['poker', imp, 1]], pts: caught ? Object.keys(inp).filter(id => inp[id] === imp) : [imp] };
+      },
+      res: (st, r) => `<div class="drink" style="${r.caught ? 'background:var(--card2)' : ''}">${r.caught ? '🚨 Erwischt!' : '🫥 Entkommen!'} Imposter war ${nm(r.imp)}<small>Das Wort war: <b>${esc(r.word)}</b></small></div>` + bars(Object.entries(r.c).sort((a, b) => b[1] - a[1]).map(([id, n]) => [nm(id), n]))
+    },
+    lie: {
+      em: '🤥', name: 'Lügendetektor', desc: '2 Wahrheiten, 1 Lüge über dich. Die anderen müssen die Lüge finden.', tag: 'Bluffen', c: '#5b7cff', num: true, mr: 1,
+      make: st => ({ ph: 'w', h: rot(st) }),
+      dur: 150000,
+      showIn: st => st.q.ph === 'v',
+      q: (st, my) => {
+        const q = st.q, hot = q.h === me.id;
+        if (q.ph === 'w') {
+          if (!hot) return `<div class="bigcard pop"><div class="k">Lügendetektor</div><div class="t">${nm(q.h)}</div><div class="s dots">denkt sich 2 Wahrheiten und 1 Lüge aus</div></div><div class="hint" style="text-align:center">Bis dahin: Trinkt einen auf ${nm(q.h)} 🍻</div>`;
+          if (my) return `<div class="status ok">Abgeschickt ✓</div>`;
+          return `<div class="bigcard spicy pop" style="min-height:120px"><div class="k">Du bist dran 🔦</div><div class="t">2 Wahrheiten + 1 Lüge über dich</div><div class="s">Tippe 🤥 bei der Lüge an</div></div>
+            <form id="lf" class="list">${[0, 1, 2].map(i => `<div class="lrow"><input type="text" maxlength="110" id="l${i}" placeholder="Aussage ${i + 1} …" autocomplete="off"><button type="button" class="liebtn ${i === 2 ? 'on' : ''}" data-l="${i}">🤥</button></div>`).join('')}
+            <button class="btn big lime">Abschicken</button></form>`;
+        }
+        const ans = q.s.map((t, i) => hot ? `<div class="lstate">${'ABC'[i]} · ${esc(t)}</div>` : `<button data-v="${i}" class="${my === i ? 'on' : ''}">${'ABC'[i]} · ${esc(t)}</button>`).join('');
+        return `<div class="bigcard pop" style="min-height:110px"><div class="k">Was ist gelogen?</div><div class="t">${nm(q.h)}</div></div>${timerBar()}<div class="vote one">${ans}</div>${hot ? '<div class="waiting">Pokerface! Die anderen raten …</div>' : ''}`;
+      },
+      bind: el => {
+        const f = el.querySelector('#lf'); if (!f) return; let l = 2;
+        f.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { l = +b.dataset.l; f.querySelectorAll('[data-l]').forEach(x => x.classList.toggle('on', x === b)); buzz(10) });
+        f.onsubmit = e => { e.preventDefault(); const s = [0, 1, 2].map(i => f.querySelector('#l' + i).value.trim()); if (s.some(x => !x)) return toast('Alle 3 ausfüllen'); setInput({ s, l }); fullRender(true) };
+      },
+      host: (st, inp) => {
+        if (st.q.ph !== 'w') return null; const v = inp[st.q.h]; if (!v || !Array.isArray(v.s)) return null;
+        const s2 = adv(st, 'v', 50000); const o = shuffle([0, 1, 2]); s2.q.s = o.map(i => String(v.s[i]).slice(0, 110)); s2.q.z = enc(o.indexOf(v.l), st.qn); return s2;
+      },
+      ready: (st, inp) => st.q.ph === 'v' && allIn(others(st.q.h).map(p => p.id), inp),
+      timeout: () => 'resolve',
+      resolve: (st, inp) => {
+        if (st.q.ph === 'w') return { none: true, drink: [[st.q.h, 3, 'nix geschrieben']] };
+        const ans = +dec(st.q.z), os = others(st.q.h); const wrong = os.filter(p => inp[p.id] !== ans).map(p => p.id);
+        const drink = wrong.map(id => [id, 2, inp[id] === undefined ? 'nicht geraten' : 'reingefallen']); let give = [], stat = [];
+        if (os.length && wrong.length > os.length / 2) { give = [[st.q.h, 3]]; stat = [['poker', st.q.h, 1]] } else if (!wrong.length) { drink.push([st.q.h, 2, 'durchschaut']); stat = [['caught', st.q.h, 1]] }
+        return { ans, wrong, drink, give, stat, pts: os.filter(p => inp[p.id] === ans).map(p => p.id) };
+      },
+      res: (st, r) => r.none ? `<div class="drink">${nm(st.q.h)} hat nix geschrieben 😴</div>` : `<div class="list">${st.q.s.map((t, i) => `<div style="${i === r.ans ? 'background:color-mix(in srgb,var(--pink) 30%,var(--card))' : ''}">${i === r.ans ? '🤥' : '✅'} ${esc(t)}</div>`).join('')}</div><div class="cnt">${r.wrong.length ? r.wrong.map(nm).join(', ') + ' sind reingefallen' : 'Alle haben’s durchschaut 🔍'}</div>`
+    },
+    draw: {
+      em: '🎨', name: 'Montagsmaler', desc: 'Einer malt am Handy, alle anderen raten auf ihrem.', tag: 'Malen · 80 s', c: '#2ff3e0', dur: 80000, mr: 2, noReady: true,
+      make: st => ({ d: rot(st), w: enc(pick(st, 'draw', D.draw), st.qn) }),
+      q: (st, my) => {
+        const dr = st.q.d === me.id, w = dec(st.q.w);
+        return (dr ? `<div class="bigcard spicy pop" style="min-height:90px;padding:16px"><div class="k">Mal das – nicht schreiben!</div><div class="t">${esc(w)}</div></div>`
+          : `<div class="bigcard pop" style="min-height:80px;padding:14px"><div class="k">${nm(st.q.d)} malt</div><div class="t" style="font-size:22px">${'_ '.repeat(w.length).trim()}</div></div>`) +
+          `${timerBar()}<canvas class="canvas" id="cv" width="800" height="800"></canvas>` +
+          (dr ? `<div class="row" id="pal" style="justify-content:center">${['#ffffff', '#ff2e7e', '#c8ff3d', '#2ff3e0', '#ffc83d', '#5b7cff', '#111111'].map((c, i) => `<button class="sw ${i ? '' : 'on'}" data-c="${c}" style="background:${c}"></button>`).join('')}<button class="pill" id="clr">🗑️ Neu</button></div>`
+            : `<form class="row" id="gf"><input type="text" id="gi" placeholder="Was ist das?" autocomplete="off" maxlength="40"><button class="btn lime">Raten</button></form>`);
+      },
+      bind: (el, st) => {
+        const cv = el.querySelector('#cv'); if (!cv) return; const x = cv.getContext('2d'); x.lineCap = x.lineJoin = 'round';
+        drawAll(cv);
+        if (st.q.d !== me.id) { const f = el.querySelector('#gf'); f.onsubmit = e => { e.preventDefault(); const i = f.querySelector('#gi'); const v = i.value.trim(); if (!v) return; setInput(v); i.value = ''; buzz(10) }; return }
+        let col = '#ffffff', cur = null, last = 0;
+        el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { col = b.dataset.c; el.querySelectorAll('[data-c]').forEach(z => z.classList.toggle('on', z === b)) });
+        el.querySelector('#clr').onclick = () => { N.draw.s = []; drawAll(cv); emit({ k: 'drc', r: st.round, from: me.id }) };
+        const pt = e => { const r = cv.getBoundingClientRect(); return [+((e.clientX - r.left) / r.width).toFixed(3), +((e.clientY - r.top) / r.height).toFixed(3)] };
+        const flush = () => { if (!cur || cur.p.length < 4) return; const s = { c: cur.c, w: cur.w, p: cur.p.slice() }; N.draw.s.push(s); emit({ k: 'dr', r: st.round, from: me.id, s }); cur.p = cur.p.slice(-2) };
+        cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); cur = { c: col, w: col === '#111111' ? 40 : 10, p: pt(e) }; last = Date.now() });
+        cv.addEventListener('pointermove', e => { if (!cur) return; const p = pt(e); const n = cur.p.length; drawSeg(x, cur, cur.p[n - 2], cur.p[n - 1], p[0], p[1], cv.width); cur.p.push(p[0], p[1]); if (Date.now() - last > 70) { flush(); last = Date.now() } });
+        const up = () => { if (!cur) return; if (cur.p.length === 2) cur.p.push(cur.p[0] + .001, cur.p[1]); flush(); cur = null };
+        cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+      },
+      live: (st, inp) => { const w = dec(st.q.w); const g = others(st.q.d).filter(p => typeof inp[p.id] === 'string'); return g.length ? `<section class="box" style="padding:12px 14px"><div class="row" style="gap:6px">${g.map(p => `<span class="pill ${guessOk(inp[p.id], w) ? 'on' : ''}">${p.em} ${guessOk(inp[p.id], w) ? '✅ hat’s!' : esc(inp[p.id])}</span>`).join('')}</div></section>` : '' },
+      host: (st, inp) => { const w = dec(st.q.w); return others(st.q.d).some(p => guessOk(inp[p.id], w)) ? 'resolve' : null },
+      resolve: (st, inp) => {
+        const w = dec(st.q.w); const ok = others(st.q.d).filter(p => guessOk(inp[p.id], w)).map(p => p.id);
+        return ok.length ? { w, ok, drink: others(st.q.d).filter(p => !ok.includes(p.id)).map(p => [p.id, 1, 'nicht erraten']), give: [[st.q.d, 2], ...ok.map(id => [id, 2])], pts: [st.q.d, ...ok] } : { w, ok, drink: [[st.q.d, 2, 'keiner hat’s erkannt']] };
+      },
+      resBind: el => drawAll(el.querySelector('#cv')),
+      res: (st, r) => `<canvas class="canvas" id="cv" width="800" height="800"></canvas><div class="drink" style="background:var(--card2)">Es war: <b>${esc(r.w)}</b><small>${r.ok.length ? r.ok.map(nm).join(', ') + ' hat’s erraten 🎯' : 'Keiner hat’s erkannt 🤦'}</small></div>`
+    },
+    whowas: mkWho('whowas', '🫣', 'Wer war’s?', 'Alle antworten anonym – dann ratet ihr, wer was geschrieben hat.', 'Enthüllung', '#ff2e7e', () => D.whowas),
+    vors: mkWho('vors', '🎯', 'Vorsätze-Roulette', 'Jeder schreibt anonym einen Vorsatz für 2027 – wer war’s?', 'Silvester', '#ffc83d', () => D.vors),
+    auk: {
+      em: '🔨', name: 'Auktion', desc: 'Biete mit deinen Münzen und schick eine Aufgabe an wen du willst.', tag: 'Taktik', c: '#ffc83d', dur: 45000, mr: 2,
+      make: st => { st.bank = st.qn === 1 || !st.bank ? {} : st.bank; players().forEach(p => st.bank[p.id] = st.qn === 1 ? 10 : (st.bank[p.id] ?? 10) + 3); return { t: pick(st, 'auk', deck(D.auc, D.auc18, st.cfg.spicy)) } },
+      q: (st, my) => {
+        const bank = (st.bank || {})[me.id] ?? 10;
+        return `<div class="bigcard pop ${D.auc18.includes(st.q.t) ? 'spicy' : ''}" style="min-height:150px"><div class="k">Zu versteigern</div><div class="t">${esc(st.q.t)}</div><div class="s">Höchstes Gebot gewinnt und wählt das Opfer</div></div>${timerBar()}
+          <div class="row" style="justify-content:center"><span class="pill on">🪙 Dein Guthaben: <b>${bank}</b></span></div>` +
+          (my ? `<div class="status ok">Gebot: ${my.b} 🪙 → ${nm(my.to)} ✓</div>` : `<form id="af" class="list"><div class="lrow"><input type="number" id="ab" min="0" max="${bank}" value="0" inputmode="numeric"><span class="cnt">🪙 bieten</span></div>
+          <div class="vote">${others(me.id).map(p => `<button type="button" data-to="${p.id}"><span style="font-size:20px">${p.em}</span>${esc(p.name)}</button>`).join('')}</div><button class="btn big lime">Gebot abgeben</button></form>`);
+      },
+      bind: (el, st) => {
+        const f = el.querySelector('#af'); if (!f) return; let to = null; const bank = (st.bank || {})[me.id] ?? 10;
+        f.querySelectorAll('[data-to]').forEach(b => b.onclick = () => { to = b.dataset.to; f.querySelectorAll('[data-to]').forEach(x => x.classList.toggle('on', x === b)) });
+        f.onsubmit = e => { e.preventDefault(); const b = Math.floor(+f.querySelector('#ab').value || 0); if (b < 0 || b > bank) return toast('Max. ' + bank + ' 🪙'); if (b > 0 && !to) return toast('Wähl ein Opfer'); setInput({ b, to: to || (others(me.id)[0] || {}).id }); fullRender(true) };
+      },
+      resolve: (st, inp) => {
+        const L = players().filter(p => inp[p.id] && inp[p.id].b > 0 && inp[p.id].b <= ((st.bank || {})[p.id] ?? 10)).map(p => [p.id, inp[p.id].b, p.in.t, inp[p.id].to]).sort((a, b) => b[1] - a[1] || a[2] - b[2]);
+        if (!L.length) return { none: true, drink: players().map(p => [p.id, 1, 'keiner hat geboten']) };
+        const [w, b, , to] = L[0]; st.bank[w] -= b; const vic = pById(to) ? to : rnd(others(w)).id;
+        return { w, b, vic, L: L.map(x => [x[0], x[1]]), drink: [], stat: [['victim', vic, 1]] };
+      },
+      res: (st, r) => r.none ? `<div class="drink">Keiner hat geboten – alle trinken!</div>` : `<div class="drink" style="background:var(--card2)">🔨 ${nm(r.w)} kauft für ${r.b} 🪙<small>Opfer: ${nm(r.vic)}</small></div><div class="bigcard" style="min-height:0;padding:16px"><div class="t" style="font-size:18px">${esc(st.q.t)}</div><div class="s">Oder ${sipsTxt(4, st.cfg.f)} trinken.</div></div><div class="res">${r.L.map(([id, b]) => `<div class="r"><span>${nm(id)}</span><span class="n">${b} 🪙</span></div>`).join('')}</div>`
+    },
+    bingo: {
+      em: '🎱', name: 'Party-Bingo', desc: 'Jeder hat seine Bingo-Karte für den Abend. Reihe voll = verteilen!', tag: 'Läuft nebenbei', c: '#c8ff3d', noReady: true, mr: 1,
+      make: () => ({ seed: rid(6) }),
+      q: (st) => { const c = bingoCard(st), m = bingoMarks(st); return `<div class="hint" style="text-align:center;margin:0">Antippen, wenn’s passiert. Volle Reihe/Spalte/Diagonale = BINGO!</div><div class="bingo">${c.map((t, i) => `<button data-b="${i}" class="${m.includes(i) ? 'on' : ''}">${esc(t)}</button>`).join('')}</div>` },
+      bind: (el, st) => {
+        el.querySelectorAll('[data-b]').forEach(b => b.onclick = () => {
+          const i = +b.dataset.b; let m = bingoMarks(st); m = m.includes(i) ? m.filter(x => x !== i) : m.concat(i); store.set('bingo_' + st.q.seed, m); b.classList.toggle('on'); buzz(12);
+          const won = bingoLine(m); if (won) { fanfare(); conf(140); toast('BINGO! 🎉') } setInput({ m, b: won });
+        });
+      },
+      live: (st, inp) => `<section class="box" style="padding:12px 14px"><div class="row" style="gap:6px">${players().map(p => { const v = inp[p.id]; return `<span class="pill ${v && v.b ? 'on' : ''}">${p.em} ${esc(p.name)} ${v ? v.m.length : 0}/16</span>` }).join('')}</div></section>`,
+      host: (st, inp) => players().some(p => inp[p.id] && inp[p.id].b && bingoLine(inp[p.id].m)) ? 'resolve' : null,
+      resolve: (st, inp) => {
+        const W = players().filter(p => inp[p.id] && inp[p.id].b && bingoLine(inp[p.id].m)).sort((a, b) => a.in.t - b.in.t);
+        if (!W.length) return { none: true, drink: [] };
+        return { w: W[0].id, drink: others(W[0].id).map(p => [p.id, 1, 'kein Bingo']), give: [[W[0].id, 5]], pts: [W[0].id] };
+      },
+      res: (st, r) => r.none ? `<div class="drink" style="background:var(--card2)">Kein Bingo diesmal</div>` : `<div class="drink">🎱 BINGO für ${nm(r.w)}!</div>`
+    },
+    nyecd: {
+      em: '⏱️', name: 'Countdown-Modus', desc: 'Läuft bis Mitternacht: jede Minute eine Aufgabe, um 0 Uhr Feuerwerk.', tag: 'Silvester', c: '#ffc83d', noReady: true, noRes: true,
+      make: st => ({ t: pick(st, 'cd', deck(D.cd.concat(D.nye), D.mix18, st.cfg.spicy)), names: someNames() }),
+      q: st => `<div class="nyclock" id="nyc">--:--:--</div><div class="bigcard pop ${D.mix18.includes(st.q.t) ? 'spicy' : ''}"><div class="k">Aufgabe ${st.qn || ''} · neue jede Minute</div><div class="t">${fillWith(st.q.t, st.q.names, st.cfg.f)}</div></div>${timerBar()}`,
+      bind: el => { const c = el.querySelector('#nyc'); const tick = () => { const now = new Date(); if (now.getMonth() === 0 && now.getDate() === 1 && now.getHours() < 3) { c.textContent = '🎆 PROST ' + now.getFullYear() + '!'; c.classList.add('ny'); return } const d = new Date(now.getFullYear() + 1, 0, 1) - now; const h = Math.floor(d / 36e5), m = Math.floor(d / 6e4) % 60, s = Math.floor(d / 1e3) % 60; c.textContent = (h >= 24 ? Math.floor(h / 24) + 'd ' : '') + [h % 24, m, s].map(v => String(v).padStart(2, '0')).join(':') }; tick(); const iv = setInterval(tick, 500); el._clean = () => clearInterval(iv) },
+      dur: 60000,
+      host: st => Date.now() > st.t0 + 60000 ? (() => { const s = clone(st); s.round++; s.qn++; s.t0 = Date.now(); s.q = OG.nyecd.make(s); return s })() : null,
+      resolve: () => ({ drink: [] })
+    },
     cards: {
       em: '🔥', name: 'Party-Mix', desc: 'Gemeinsame Karten mit euren Namen auf allen Handys.', tag: 'Locker', c: '#ffc83d', noReady: true, noRes: true,
-      make: st => ({ t: pick(st, 'mix', deck(D.mix.concat(D.nye), D.mix18, st.cfg.spicy)), names: someNames() }),
+      make: st => { const c = cust('mix'); return { t: pick(st, 'mix' + c.length, deck(D.mix.concat(D.nye, c, c, c), D.mix18, st.cfg.spicy)), names: someNames() } },
       q: st => `<div class="bigcard pop ${D.mix18.includes(st.q.t) ? 'spicy' : ''}"><div class="k">Karte ${st.qn || ''}</div><div class="t">${fillWith(st.q.t, st.q.names, st.cfg.f)}</div></div>`,
       resolve: () => ({ drink: [] })
     }
   };
-  const ORDER = ['who', 'never', 'wyr', 'quiz', 'guess', 'react', 'tap', 'bomb', 'spot', 'cards'];
+  const GROUPS = [['🗳️ Abstimmen & Enthüllen', ['who', 'never', 'wyr', 'poll', 'whowas']], ['⚔️ Teams & Duelle', ['quiz', 'guess', 'react', 'tap']], ['🃏 Bluffen & Taktik', ['imp', 'lie', 'draw', 'auk']], ['🌪️ Chaos', ['bomb', 'spot', 'bingo', 'cards']], ['🎆 Silvester', ['nyecd', 'vors']]];
+  const MARATHON = ['who', 'never', 'wyr', 'poll', 'quiz', 'guess', 'react', 'tap', 'bomb', 'spot', 'imp', 'lie', 'draw', 'whowas', 'auk'];
+  const AUTO_MS = 12000;
 
   function bars(rows) { const mx = Math.max(1, ...rows.map(r => r[1])); return `<div class="res">${rows.map(([l, n]) => `<div class="r"><div class="fill" style="transform:scaleX(${n / mx})"></div><span>${l}</span><span class="n">${n}</span></div>`).join('') || '<div class="cnt">Keine Stimmen</div>'}</div>` }
   function teamWin(w) { return w ? `<div class="teamscore"><div class="t${w}">${TEAM[w].e} Team ${TEAM[w].n} holt den Punkt!</div></div>` : '' }
@@ -246,8 +467,14 @@
   function timerBar() { return `<div class="timer"><i id="tbar"></i></div>` }
 
   /* ---------- Host ---------- */
-  function startGame(gid) {
+  function startGame(gid, marathon) {
     const st = clone(N.st); st.phase = 'game'; st.game = gid; st.cfg = { f: S0.factor, spicy: S0.spicy }; st.qn = 0; st.tp = st.tp || { A: 0, B: 0 }; st.pts = st.pts || {}; st.sips = st.sips || {};
+    if (marathon) { st.marathon = true; st.auto = true } else if (marathon === false) st.marathon = false;
+    st.games = (st.games || 0) + 1; nextRound(st);
+  }
+  function autoNext() {
+    const st = clone(N.st), g = OG[st.game];
+    if (st.marathon && st.qn >= (g.mr || 3)) { const opts = MARATHON.filter(x => x !== st.game && !(OG[x].team && players().length < 2)); st.game = rnd(opts); st.qn = 0; st.games = (st.games || 0) + 1 }
     nextRound(st);
   }
   function nextRound(st) {
@@ -259,17 +486,21 @@
     const st = clone(N.st), g = OG[st.game]; if (st.stage !== 'q') return;
     const r = g.resolve(st, inputs(st)) || {}; st.sips = st.sips || {}; st.pts = st.pts || {}; st.tp = st.tp || { A: 0, B: 0 };
     (r.drink || []).forEach(([id, n]) => st.sips[id] = (st.sips[id] || 0) + sipN(n, st.cfg.f));
+    st.stat = st.stat || {}; (r.stat || []).forEach(([k, id, n]) => { st.stat[k] = st.stat[k] || {}; st.stat[k][id] = (st.stat[k][id] || 0) + (n || 1) });
+    st.names = st.names || {}; players().forEach(p => st.names[p.id] = p.em + ' ' + p.name); st.tr = Date.now();
     (r.pts || []).forEach(id => st.pts[id] = (st.pts[id] || 0) + 1);
     if (r.win) st.tp[r.win] = (st.tp[r.win] || 0) + 1;
     st.res = r; st.stage = 'res'; pubState(st);
   }
   function hostTick() {
-    if (!isHost() || !N.st || N.st.phase !== 'game' || N.st.stage !== 'q') return;
-    const st = N.st, g = OG[st.game]; if (!g) return; const inp = inputs(st);
+    if (!isHost() || !N.st || N.st.phase !== 'game') return;
+    const st = N.st, g = OG[st.game]; if (!g) return;
+    if (st.stage === 'res') { if (st.auto && Date.now() > (st.tr || 0) + AUTO_MS) autoNext(); return }
+    if (st.stage !== 'q') return; const inp = inputs(st);
     if (g.host) { const h = g.host(st, inp); if (h === 'resolve') return resolveRound(); if (h) return pubState(h) }
-    if (g.noReady && !g.ready) { }
-    else { const ps = players(); const ready = g.ready ? g.ready(st, inp) : ps.length > 0 && ps.every(p => inp[p.id] !== undefined); if (ready) return resolveRound() }
-    if (st.dur && Date.now() > st.t0 + st.dur + 1500) resolveRound();
+    if (!g.noReady || g.ready) { const ps = players(); const ready = g.ready ? g.ready(st, inp) : ps.length > 0 && ps.every(p => inp[p.id] !== undefined); if (ready) return resolveRound() }
+    if (st.dur && Date.now() > st.t0 + st.dur + 1500) { if (g.timeout) { const h = g.timeout(st, inp); if (h === 'resolve') return resolveRound(); if (h) return pubState(h) } else if (g.noRes) { if (!g.host) nextRound() } else resolveRound() }
+    if (g.noRes && st.auto && !g.host && Date.now() > st.t0 + AUTO_MS) nextRound();
   }
   setInterval(() => {
     hostTick();
@@ -283,12 +514,16 @@
     // Timer-Balken
     const tb = document.getElementById('tbar');
     if (tb && N.st && N.st.dur) { const s0 = N.roundSeen[N.st.round] || Date.now(); const r = Math.min(1, (Date.now() - s0) / N.st.dur); tb.style.transform = `scaleX(${1 - r})` }
+    const ac = document.getElementById('autoc'); if (ac && N.st && N.st.tr) { const left = Math.max(0, Math.ceil((N.st.tr + AUTO_MS - Date.now()) / 1000)); ac.textContent = left ? `⏩ Weiter in ${left} s` : '⏩ gleich …' }
   }, 400);
 
   /* ---------- Events (Prost-Emojis, Teams) ---------- */
   function onEv(o) {
     if (!o) return;
     if (o.k === 'emo' && typeof o.e === 'string' && o.e.length < 9) floatEmo(o.e);
+    if (o.k === 'dr' && o.from !== me.id && N.st && o.r === N.st.round && o.s && Array.isArray(o.s.p) && o.s.p.length <= 600) { syncDraw(); N.draw.s.push(o.s); const cv = document.getElementById('cv'); if (cv) drawStroke(cv.getContext('2d'), o.s, cv.width) }
+    if (o.k === 'drc' && o.from !== me.id && N.st && o.r === N.st.round) { syncDraw(); N.draw.s = []; drawAll(document.getElementById('cv')) }
+    if (o.k === 'kick' && o.id === me.id && N.st && o.from === N.st.host) { leave(); location.hash = 'online'; setTimeout(() => toast('Du wurdest aus dem Raum geworfen 👢'), 300) }
     if (o.k === 'teams' && o.map && o.map[me.id] && (o.map[me.id] === 'A' || o.map[me.id] === 'B')) { me.team = o.map[me.id]; saveMe(); pubMe(); onChange() }
   }
   function floatEmo(e) {
@@ -306,7 +541,7 @@
     hostTick();
     if (location.hash.startsWith('#raum-') || location.hash === '#online') render();
   }
-  function stKey() { const s = N.st; if (!s) return 'none' + N.status; const q = s.q || {}; return [N.status, s.phase, s.game, s.round, s.stage, q.h, q.n, q.k, s.host === me.id].join('|') }
+  function stKey() { const s = N.st; if (!s) return 'none' + N.status; const q = s.q || {}; return [N.status, s.phase, s.game, s.round, s.stage, q.h, q.n, q.k, q.ph, s.host === me.id, s.auto].join('|') }
   function render() {
     if (N.status !== 'in') { root.innerHTML = setupView(); bindSetup(); N.key = ''; return }
     if (!N.st) { root.innerHTML = `<button class="back" id="lv">← Raum verlassen</button><section class="box"><h2>Raum ${esc(N.code)} wurde geschlossen</h2><p class="hint">Der Host hat den Raum beendet.</p></section>`; root.querySelector('#lv').onclick = () => { leave(); go('online'); render() }; return }
@@ -323,29 +558,36 @@
     root.querySelector('#share').onclick = share;
     root.querySelectorAll('[data-emo]').forEach(b => b.onclick = () => { emit({ k: 'emo', e: b.dataset.emo }); buzz(10) });
     const og = root.querySelector('#og');
-    if (st.phase !== 'game') lobbyView(og); else gameView(og);
+    if (st.phase === 'end') endView(og); else if (st.phase !== 'game') lobbyView(og); else gameView(og);
     live();
   }
   function live() {
     const d = document.getElementById('cdot'); if (d) d.classList.toggle('on', N.conn);
     const ol = document.getElementById('olive'); if (!ol || !N.st) return; const st = N.st;
     if (st.phase === 'game' && st.stage === 'q') {
-      const g = OG[st.game]; if (g && !g.noReady) { const inp = inputs(st); const ps = players(); ol.innerHTML = `<section class="box" style="padding:12px 14px"><div class="row" style="gap:6px">${ps.map(p => `<span class="pill ${inp[p.id] !== undefined ? 'on' : ''}">${p.em} ${esc(p.name)} ${inp[p.id] !== undefined ? '✓' : '…'}</span>`).join('')}</div></section>`; }
+      const g = OG[st.game]; const inp = inputs(st);
+      if (g && g.live) ol.innerHTML = g.live(st, inp);
+      else if (g && (g.showIn ? g.showIn(st) : !g.noReady)) { const ps = players(); ol.innerHTML = `<section class="box" style="padding:12px 14px"><div class="row" style="gap:6px">${ps.map(p => `<span class="pill ${inp[p.id] !== undefined ? 'on' : ''}">${p.em} ${esc(p.name)} ${inp[p.id] !== undefined ? '✓' : '…'}</span>`).join('')}</div></section>`; }
       else ol.innerHTML = '';
-    } else if (st.phase === 'game') ol.innerHTML = leaderboard(st);
+    } else if (st.phase === 'game') ol.innerHTML = (st.auto ? '<div class="waiting" id="autoc">⏩</div>' : '') + leaderboard(st);
     else ol.innerHTML = '';
     if (st.phase !== 'game') { const t = document.getElementById('teams'); if (t) t.innerHTML = teamsHTML() }
+    const cn = document.getElementById('cuN'); if (cn) cn.textContent = players().reduce((n, p) => n + (Array.isArray(p.cu) ? p.cu.length : 0), 0) + ' im Raum';
     hostBar();
   }
   function hostBar() {
     const hb = document.getElementById('hostbar'); if (!hb || !N.st) return; const st = N.st;
     if (!isHost()) { hb.innerHTML = st.phase === 'game' ? `<div class="waiting">👑 ${nm(st.host)} steuert das Spiel</div>` : ''; return }
-    const g = OG[st.game];
-    if (st.stage === 'q') hb.innerHTML = g.noRes ? `<button class="btn big lime" id="hNext">Nächste Karte →</button><button class="btn alt" id="hEnd">🏠 Lobby</button>` : `<button class="btn alt" id="hRes">Auflösen</button><button class="btn alt" id="hEnd">🏠 Lobby</button>`;
-    else hb.innerHTML = `<button class="btn big lime" id="hNext">Nächste Runde →</button><button class="btn alt" id="hEnd">🏠 Lobby</button>`;
-    const n = hb.querySelector('#hNext'); if (n) n.onclick = () => nextRound();
+    if (st.phase !== 'game') { hb.innerHTML = ''; return }
+    const g = OG[st.game]; const xb = st.stage === 'q' && g.hostBtns ? g.hostBtns(st) : [];
+    const auto = `<button class="btn alt ${st.auto ? 'on' : ''}" id="hAuto" style="flex:none">${st.auto ? '⏩ Auto an' : '⏸ Auto aus'}</button>`;
+    if (st.stage === 'q') hb.innerHTML = xb.map((b, i) => `<button class="btn big lime" data-xb="${i}">${b[0]}</button>`).join('') + (g.noRes ? `<button class="btn big ${xb.length ? 'alt' : 'lime'}" id="hNext">Nächste Karte →</button>` : `<button class="btn alt" id="hRes">Auflösen</button>`) + auto + `<button class="btn alt" id="hEnd" style="flex:none">🏠</button>`;
+    else hb.innerHTML = `<button class="btn big lime" id="hNext">${st.marathon ? '🎲 Weiter' : 'Nächste Runde →'}</button>${auto}<button class="btn alt" id="hEnd" style="flex:none">🏠</button>`;
+    hb.querySelectorAll('[data-xb]').forEach(b => b.onclick = () => xb[+b.dataset.xb][1]());
+    hb.querySelector('#hAuto').onclick = () => { const s = clone(N.st); s.auto = !s.auto; if (!s.auto) s.marathon = false; s.tr = Date.now(); pubState(s); toast(s.auto ? 'Auto-Weiter an ⏩' : 'Auto-Weiter aus') };
+    const n = hb.querySelector('#hNext'); if (n) n.onclick = () => st.stage === 'res' ? autoNext() : nextRound();
     const r = hb.querySelector('#hRes'); if (r) r.onclick = resolveRound;
-    hb.querySelector('#hEnd').onclick = () => { const s = clone(N.st); s.phase = 'lobby'; s.game = null; s.stage = null; pubState(s) };
+    hb.querySelector('#hEnd').onclick = () => { const s = clone(N.st); s.phase = 'lobby'; s.game = null; s.stage = null; s.marathon = false; s.auto = false; pubState(s) };
   }
   function leaderboard(st) {
     const ps = players(); const rows = ps.map(p => [p, st.sips && st.sips[p.id] || 0, st.pts && st.pts[p.id] || 0]).sort((a, b) => b[1] - a[1]);
@@ -355,22 +597,91 @@
   }
   function teamsHTML() {
     const ps = players();
-    return ['A', 'B'].map(t => `<div class="team ${t}"><h3><span>${TEAM[t].e} ${TEAM[t].n}</span><span>${ps.filter(p => p.team === t).length}</span></h3>${ps.filter(p => p.team === t).map(p => `<div class="pp"><span class="av">${p.em}</span>${esc(p.name)}${p.id === me.id ? '<span class="me">du</span>' : ''}${N.st && p.id === N.st.host ? ' 👑' : ''}</div>`).join('') || '<div class="cnt">leer</div>'}</div>`).join('');
+    return ['A', 'B'].map(t => `<div class="team ${t}"><h3><span>${TEAM[t].e} ${TEAM[t].n}</span><span>${ps.filter(p => p.team === t).length}</span></h3>${ps.filter(p => p.team === t).map(p => `<div class="pp"><span class="av">${p.em}</span>${esc(p.name)}${p.id === me.id ? '<span class="me">du</span>' : ''}${N.st && p.id === N.st.host ? ' 👑' : ''}${isHost() && p.id !== me.id ? `<button class="kick" data-kick="${p.id}" title="rauswerfen">✕</button>` : ''}</div>`).join('') || '<div class="cnt">leer</div>'}</div>`).join('');
   }
   function lobbyView(og) {
-    const host = isHost();
+    const host = isHost(); const allCu = players().reduce((n, p) => n + (Array.isArray(p.cu) ? p.cu.length : 0), 0);
+    const CUK = { who: ['👉 Wer würde eher', 'Wer würde eher … (z. B. Insider über euch)'], never: ['🙊 Ich hab noch nie', 'Ich hab noch nie …'], mix: ['🔥 Aufgabe', 'z. B. {p} muss … oder trinkt {2}'], quiz: ['🧠 Quizfrage', 'Frage | richtig | falsch | falsch | falsch'] };
     og.innerHTML = `<section class="box"><div class="codebox"><div class="cnt">Raum-Code</div><div class="c">${esc(N.code)}</div><button class="btn alt" id="share2">🔗 Link schicken</button></div></section>
       <section class="box"><div class="secttl"><h2>Teams</h2><button class="btn alt" id="sw">${TEAM[me.team === 'A' ? 'B' : 'A'].e} Team wechseln</button></div><div class="ppl" id="teams">${teamsHTML()}</div>
       ${host ? '<button class="btn alt" id="mixT" style="margin-top:10px;width:100%">🔀 Teams fair mischen</button>' : ''}</section>
+      ${host ? `<section class="box"><div class="choice"><button class="btn big" id="mara">🎢 Party-Marathon</button><button class="btn big gold" id="rndG">🎲 Zufallsspiel</button></div><div class="hint">Marathon: Spiele wechseln automatisch, Runden laufen von selbst weiter. Du kannst trotzdem jederzeit eingreifen.</div></section>` : ''}
       <section class="box"><div class="secttl"><h2>${host ? 'Spiel wählen' : 'Spiele'}</h2>${host ? '<span class="pill">👑 du bist Host</span>' : ''}</div>
       ${host ? '' : `<div class="hint" style="margin:-4px 0 10px">👑 ${nm(N.st.host)} wählt das Spiel.</div>`}
-      <div class="grid">${ORDER.map(id => { const g = OG[id]; return `<button class="game" style="--c:${g.c}" data-g="${id}" ${host ? '' : 'disabled'}><div class="em">${g.em}</div><h3>${g.name}</h3><p>${g.desc}</p><div class="tag">${g.tag}</div></button>` }).join('')}</div>
+      ${GROUPS.map(([t, ids]) => `<h3 class="grp">${t}</h3><div class="grid">${ids.map(id => { const g = OG[id]; return `<button class="game" style="--c:${g.c}" data-g="${id}" ${host ? '' : 'disabled'}><div class="em">${g.em}</div><h3>${g.name}</h3><p>${g.desc}</p><div class="tag">${g.tag}</div></button>` }).join('')}</div>`).join('')}
       ${host ? `<div class="hint">Einstellungen oben (🌶️ 18+ / 🥃 Faktor) gelten für den Raum, wenn du ein Spiel startest.</div>` : ''}</section>
-      ${N.st.sips && Object.keys(N.st.sips).length ? leaderboard(N.st) : ''}`;
+      <section class="box"><div class="secttl"><h2>✍️ Eure Insider</h2><span class="pill" id="cuN">${allCu} im Raum</span></div>
+        <div class="hint" style="margin:-4px 0 10px">Eigene Fragen & Insider – tauchen dann in den Spielen auf. Jeder kann was beitragen.</div>
+        <form id="cuF" class="list"><select id="cuK">${Object.entries(CUK).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select>
+        <div class="row"><input type="text" id="cuT" maxlength="200" placeholder="${esc(CUK.who[1])}" autocomplete="off"><button class="btn">+</button></div></form>
+        <div class="chips" id="cuL">${me.cu.map((c, i) => `<span class="chip"><small>${(CUK[c.k] || ['?'])[0].split(' ')[0]}</small> ${esc(c.t.length > 46 ? c.t.slice(0, 44) + '…' : c.t)}<button data-cu="${i}">✕</button></span>`).join('')}</div></section>
+      ${N.st.sips && Object.keys(N.st.sips).length ? leaderboard(N.st) + (host ? '<button class="btn big" id="endB" style="margin-bottom:14px">🏁 Abend beenden & Awards zeigen</button>' : '') : ''}`;
     og.querySelector('#share2').onclick = share;
     og.querySelector('#sw').onclick = () => { me.team = me.team === 'A' ? 'B' : 'A'; saveMe(); pubMe(); onChange(); live() };
+    og.querySelector('#teams').onclick = e => { const b = e.target.closest('[data-kick]'); if (!b || !isHost()) return; const p = pById(b.dataset.kick); if (!p || !confirm(p.name + ' aus dem Raum werfen?')) return; emit({ k: 'kick', id: p.id, from: me.id }); N.cli.publish(N.base + 'p/' + p.id, '', { retain: true, qos: 1 }); delete N.P[p.id]; onChange() };
     const mt = og.querySelector('#mixT'); if (mt) mt.onclick = () => { const ps = shuffle(players()); const map = {}; ps.forEach((p, i) => map[p.id] = i % 2 ? 'B' : 'A'); emit({ k: 'teams', map }); toast('Teams gemischt 🔀') };
-    if (host) og.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { if (players().length < 2) toast('Tipp: Mit mehr Leuten macht’s mehr Spaß!'); startGame(b.dataset.g) });
+    if (host) {
+      og.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { if (players().length < 2) toast('Tipp: Mit mehr Leuten macht’s mehr Spaß!'); startGame(b.dataset.g, false) });
+      og.querySelector('#mara').onclick = () => startGame(rnd(MARATHON), true);
+      og.querySelector('#rndG').onclick = () => startGame(rnd(MARATHON), false);
+      const eb = og.querySelector('#endB'); if (eb) eb.onclick = () => { const s = clone(N.st); s.phase = 'end'; s.names = s.names || {}; players().forEach(p => s.names[p.id] = p.em + ' ' + p.name); pubState(s); fireworks(4000) };
+    }
+    const k = og.querySelector('#cuK'), t = og.querySelector('#cuT');
+    k.onchange = () => { t.placeholder = CUK[k.value][1]; t.focus() };
+    og.querySelector('#cuF').onsubmit = e => {
+      e.preventDefault(); let v = t.value.trim(); if (!v) return; const kk = k.value;
+      if (kk === 'quiz' && v.split('|').filter(x => x.trim()).length < 3) return toast('Format: Frage | richtig | falsch');
+      if (kk === 'who' && !/^wer würde/i.test(v)) v = 'Wer würde eher ' + v.replace(/^[a-zäöü]/, c => c);
+      if (kk === 'never' && !/^ich hab/i.test(v)) v = 'Ich hab noch nie ' + v;
+      if (kk === 'who' && !/\?$/.test(v)) v += '?'; if (kk === 'never' && !/[.!?]$/.test(v)) v += '.';
+      if (me.cu.length >= 40) return toast('Max. 40 Insider'); me.cu.push({ k: kk, t: v.slice(0, 200) }); saveMe(); pubMe(); t.value = ''; toast('Insider gespeichert ✍️'); N.key = ''; fullRender();
+    };
+    og.querySelector('#cuL').onclick = e => { const b = e.target.closest('[data-cu]'); if (!b) return; me.cu.splice(+b.dataset.cu, 1); saveMe(); pubMe(); N.key = ''; fullRender() };
+  }
+  /* ---------- Abend-Ende: Awards ---------- */
+  function awards(st) {
+    const nmS = id => st.names && st.names[id] || nm(id); const ids = Object.keys(st.names || {});
+    const top = (o, lo) => { const e = Object.entries(o || {}).filter(([id]) => ids.includes(id)); if (!e.length) return null; e.sort((a, b) => lo ? a[1] - b[1] : b[1] - a[1]); if (!lo && !e[0][1]) return null; return [e[0][0], e[0][1]] };
+    const sipsAll = {}; ids.forEach(id => sipsAll[id] = (st.sips || {})[id] || 0);
+    const S = st.stat || {}; const L = [];
+    const add = (em, t, x, unit) => { if (x) L.push({ em, t, who: nmS(x[0]), n: x[1] + ' ' + (x[1] === 1 ? unit[0] : unit[1]) }) };
+    add('🍺', 'Säufer des Abends', top(sipsAll), ['Schluck', 'Schlucke']); if (ids.length > 1) add('😇', 'Heiligenschein', top(sipsAll, true), ['Schluck', 'Schlucke']);
+    add('🧠', 'Superhirn', top(st.pts), ['Punkt', 'Punkte']); add('👉', 'Meistgewählt', top(S.voted), ['Stimme', 'Stimmen']); add('🕵️', 'Pokerface', top(S.poker), ['mal geblufft', 'mal geblufft']);
+    add('🚨', 'Schlechtester Lügner', top(S.caught), ['mal erwischt', 'mal erwischt']); add('💥', 'Bombenmagnet', top(S.boom), ['Explosion', 'Explosionen']); add('🎯', 'Lieblingsopfer', top(S.victim), ['Aufgabe', 'Aufgaben']);
+    const tp = st.tp || {}; if ((tp.A || 0) !== (tp.B || 0)) { const w = tp.A > tp.B ? 'A' : 'B'; L.push({ em: TEAM[w].e, t: 'Sieger-Team', who: 'Team ' + TEAM[w].n, n: (tp[w] || 0) + ':' + (tp[w === 'A' ? 'B' : 'A'] || 0) }) }
+    const total = Object.values(sipsAll).reduce((a, b) => a + b, 0);
+    return { L, total, games: st.games || 0, rank: Object.entries(sipsAll).sort((a, b) => b[1] - a[1]).map(([id, n]) => [nmS(id), n]) };
+  }
+  function endView(og) {
+    const st = N.st, A = awards(st), host = isHost();
+    og.innerHTML = `<div class="hero" style="padding:22px;margin-bottom:14px"><div class="emo" style="font-size:90px">🏆</div><h1 style="font-size:clamp(34px,9vw,56px)">DER<span>ABEND.</span></h1><p>${A.games} Spiele · ${A.total} Schlucke insgesamt</p></div>
+      <div class="awards">${A.L.map((a, i) => `<div class="aw pop" style="animation-delay:${i * .12}s"><div class="e">${a.em}</div><div><small>${a.t}</small><b>${esc(a.who)}</b><span>${esc(a.n)}</span></div></div>`).join('') || '<div class="cnt">Noch nicht genug gespielt 😅</div>'}</div>
+      <section class="box" style="margin-top:14px"><div class="secttl"><h2 style="font-size:16px">🥃 Endstand</h2></div><div class="lb">${A.rank.map(([n, v], i) => `<div><span>${['🥇', '🥈', '🥉'][i] || ''}</span>${esc(n)}<b>${v}</b></div>`).join('')}</div></section>
+      <button class="btn big lime" id="shot">📸 Als Bild teilen</button>
+      ${host ? `<div class="choice" style="margin-top:10px"><button class="btn alt" id="back">🏠 Weiterspielen</button><button class="btn alt" id="reset">🔄 Neuer Abend (Konto auf 0)</button></div>` : ''}`;
+    og.querySelector('#shot').onclick = () => shareImg(A);
+    if (host) {
+      og.querySelector('#back').onclick = () => { const s = clone(N.st); s.phase = 'lobby'; pubState(s) };
+      og.querySelector('#reset').onclick = () => { if (!confirm('Alle Schlucke & Punkte auf 0 setzen?')) return; const s = clone(N.st); Object.assign(s, { phase: 'lobby', sips: {}, pts: {}, tp: { A: 0, B: 0 }, stat: {}, games: 0, names: {} }); pubState(s) };
+    }
+    if (N.lastEnd !== st.v) { N.lastEnd = st.v; conf(160); fanfare() }
+  }
+  async function shareImg(A) {
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 1080, 1350); g.addColorStop(0, '#3b1650'); g.addColorStop(.55, '#120e1a'); g.addColorStop(1, '#13203f'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+    x.fillStyle = '#c8ff3d'; x.font = '900 120px Unbounded, sans-serif'; x.fillText('PROST!', 70, 180);
+    x.fillStyle = '#fbf7ff'; x.font = '600 40px "Space Grotesk", sans-serif'; const d = new Date(); x.fillText(`Der Abend · ${d.toLocaleDateString('de-AT')} · ${A.total} Schlucke`, 74, 250);
+    let y = 340; A.L.slice(0, 8).forEach(a => {
+      x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.roundRect ? x.roundRect(60, y - 70, 960, 110, 28) : x.rect(60, y - 70, 960, 110); x.fill();
+      x.font = '64px sans-serif'; x.fillStyle = '#fff'; x.fillText(a.em, 90, y + 10);
+      x.font = '600 28px "Space Grotesk", sans-serif'; x.fillStyle = '#a497b8'; x.fillText(a.t.toUpperCase(), 190, y - 22);
+      x.font = '800 40px Unbounded, sans-serif'; x.fillStyle = '#fbf7ff'; x.fillText(a.who.slice(0, 22), 190, y + 26);
+      x.font = '700 30px "Space Grotesk", sans-serif'; x.fillStyle = '#ffc83d'; x.textAlign = 'right'; x.fillText(a.n, 990, y + 22); x.textAlign = 'left'; y += 125;
+    });
+    x.fillStyle = '#a497b8'; x.font = '500 30px "Space Grotesk", sans-serif'; x.fillText('schuetzl.github.io/prost', 70, 1300);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png')); const file = new File([blob], 'prost-abend.png', { type: 'image/png' });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'PROST! – Der Abend' }); return } } catch (e) { return }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'prost-abend.png'; a.click(); toast('Bild gespeichert 📸');
   }
   function gameView(og) {
     const st = N.st, g = OG[st.game]; if (!g) { og.innerHTML = '<div class="cnt">Unbekanntes Spiel</div>'; return }
@@ -390,13 +701,14 @@
     og.innerHTML = head + `<div class="stage" id="gst">${body}</div><div class="hostbar" id="hostbar" style="margin-top:12px"></div>`;
     const gs = og.querySelector('#gst');
     gs.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
-      let v = b.dataset.v; if (v === 'true') v = true; else if (v === 'false') v = false; else if (/^\d+$/.test(v) && st.game === 'quiz') v = +v;
+      let v = b.dataset.v; if (v === 'true') v = true; else if (v === 'false') v = false; else if (/^\d+$/.test(v) && (st.game === 'quiz' || g.num)) v = +v;
       if (g.val) v = g.val(st, v); setInput(v); buzz(15); beep(900, .04);
       gs.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b));
-      if (st.game === 'quiz' || st.game === 'bomb') gs.querySelectorAll('[data-v]').forEach(x => x.disabled = true);
+      if (st.game === 'quiz' || st.game === 'bomb' || st.game === 'lie') gs.querySelectorAll('[data-v]').forEach(x => x.disabled = true);
       if (st.game === 'never' || st.game === 'wyr' || st.game === 'spot') gs.querySelectorAll('[data-v]').forEach(x => { x.classList.toggle('lime', x === b); x.classList.toggle('alt', x !== b && st.game !== 'wyr') });
     });
     if (st.stage === 'q' && g.bind) g.bind(gs, st, my);
+    if (st.stage === 'res' && g.resBind) g.resBind(gs, st);
     og._clean = gs._clean;
     if (st.game === 'bomb' && st.stage === 'q') { let c = 0; const iv = setInterval(() => { if (!document.contains(gs)) return clearInterval(iv); beep(st.q.h === me.id ? 1300 : 700, .04, 'square', .04); if (st.q.h === me.id && c++ % 2 === 0) buzz(15) }, 450); const prev = og._clean; og._clean = () => { clearInterval(iv); prev && prev() } }
     if (st.stage === 'q' && st.q && st.q.h === me.id && (st.game === 'bomb' || st.game === 'spot')) buzz([60, 40, 60]);

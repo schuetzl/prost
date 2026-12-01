@@ -43,12 +43,44 @@ const conf = (() => {
     parts.forEach(p => { p.vy += .25 * devicePixelRatio; p.x += p.vx; p.y += p.vy; p.r += p.vr; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore() });
     raf = parts.length ? requestAnimationFrame(loop) : 0;
   }
-  return (n = 120) => {
+  return (n = 120, fx = .5, fy = .35) => {
     const d = devicePixelRatio;
-    for (let i = 0; i < n; i++) parts.push({ x: c.width / 2 + (Math.random() - .5) * 200 * d, y: c.height * .35, vx: (Math.random() - .5) * 22 * d, vy: (-Math.random() * 16 - 6) * d, r: 0, vr: (Math.random() - .5) * .4, s: (6 + Math.random() * 8) * d, c: rnd(cols), life: 220 });
+    for (let i = 0; i < n; i++) parts.push({ x: c.width * fx + (Math.random() - .5) * 200 * d, y: c.height * fy, vx: (Math.random() - .5) * 22 * d, vy: (-Math.random() * 16 - 6) * d, r: 0, vr: (Math.random() - .5) * .4, s: (6 + Math.random() * 8) * d, c: rnd(cols), life: 220 });
     if (!raf) loop();
   };
 })();
+
+function fireworks(ms = 6000) {
+  const end = Date.now() + ms; const iv = setInterval(() => { conf(70, .15 + Math.random() * .7, .15 + Math.random() * .35); beep(60 + Math.random() * 80, .5, 'sawtooth', .12); if (Date.now() > end) clearInterval(iv) }, 380);
+}
+
+/* ---------- Musik: kleiner Party-Beat aus dem Browser ---------- */
+const music = (() => {
+  let on = false, timer = null, step = 0, next = 0, noise = null; const bpm = 124, spb = 60 / bpm / 4;
+  const BASS = [55, 55, 65.41, 49, 43.65, 43.65, 49, 55];
+  function env(g, t, v, d) { g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d) }
+  function kick(t) { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .14); env(g, t, .7, .32); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + .35) }
+  function hat(t, v) { const s = actx.createBufferSource(); s.buffer = noise; const f = actx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000; const g = actx.createGain(); env(g, t, v, .05); s.connect(f).connect(g).connect(actx.destination); s.start(t); s.stop(t + .06) }
+  function clap(t) { const s = actx.createBufferSource(); s.buffer = noise; const f = actx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; const g = actx.createGain(); env(g, t, .25, .15); s.connect(f).connect(g).connect(actx.destination); s.start(t); s.stop(t + .16) }
+  function bass(t, fr) { const o = actx.createOscillator(), f = actx.createBiquadFilter(), g = actx.createGain(); o.type = 'sawtooth'; o.frequency.value = fr; f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(150, t + .18); env(g, t, .16, .2); o.connect(f).connect(g).connect(actx.destination); o.start(t); o.stop(t + .22) }
+  function sched() {
+    while (next < actx.currentTime + .12) {
+      const b = step % 16, bar = Math.floor(step / 16) % 8;
+      if (b % 4 === 0) kick(next); if (b % 4 === 2) { hat(next, .09); bass(next, BASS[bar]) } else if (b % 2 === 1) hat(next, .03);
+      if (b === 4 || b === 12) clap(next); if (b === 14 && bar % 2) bass(next, BASS[bar] * 2);
+      next += spb; step++;
+    }
+  }
+  return {
+    get on() { return on },
+    toggle() {
+      try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume() } catch (e) { return false }
+      if (!noise) { noise = actx.createBuffer(1, actx.sampleRate * .2, actx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++)d[i] = Math.random() * 2 - 1 }
+      on = !on; if (on) { next = actx.currentTime + .05; step = 0; timer = setInterval(sched, 25) } else clearInterval(timer); return on;
+    }
+  };
+})();
+$('#musicPill').onclick = () => { const on = music.toggle(); $('#musicPill').classList.toggle('on', on); toast(on ? '🎵 Beat läuft – Handy an die Box!' : 'Musik aus') };
 
 /* ---------- Overlay ---------- */
 function overlay(html, onBind) { $('#overlayPanel').innerHTML = html; $('#overlay').classList.add('on'); onBind && onBind($('#overlayPanel')) }
@@ -70,6 +102,7 @@ function countdown() {
   const party = new Date('2026-12-31T20:00:00'), ny = new Date('2027-01-01T00:00:00'), now = new Date();
   let diff = party - now, lbl = 'bis zur Silvester-Party';
   if (diff <= 0) { diff = ny - now; lbl = 'bis 2027' }
+  if (now >= ny && now - ny < 6e5 && !countdown.fired) { countdown.fired = true; fireworks(15000); overlay(`<div style="text-align:center"><div style="font-size:80px">🎆</div><h2 style="font-size:34px;margin:8px 0">PROST NEUJAHR!</h2><p class="hint" style="font-size:16px">Willkommen in 2027 🥂</p><button class="btn big lime" onclick="closeOverlay()">Prost! 🍾</button></div>`) }
   const el = $('#cd'); if (!el) return;
   if (diff <= 0) { el.innerHTML = '<div><b>🎆</b><small>Prost Neujahr!</small></div>'; return }
   const d = Math.floor(diff / 864e5), h = Math.floor(diff / 36e5) % 24, m = Math.floor(diff / 6e4) % 60, s = Math.floor(diff / 1e3) % 60;

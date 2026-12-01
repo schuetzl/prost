@@ -24,6 +24,22 @@ function deckGame(s, getCards, { kicker = '', sub = '', spicyFn } = {}) {
 const isIn = arr => t => arr.includes(t);
 
 const OFF = [
+  { id: 'imp', em: '🕵️', name: 'Imposter', cat: 'Bluffen', c: '#ff4d4d', desc: 'Handy rumgeben – einer kennt das Wort nicht.', tag: 'Neu · ab 3',
+    rules: `<ol><li>Handy reihum geben, jeder schaut geheim auf sein Wort.</li><li>Einer ist der Imposter und kennt nur die Kategorie.</li><li>Reihum sagt jeder ein Wort dazu, dann zeigen alle auf 3 auf den Verdächtigen.</li><li>Imposter erwischt: er trinkt ${sipsTxt(3)}. Entkommen: alle anderen trinken ${sipsTxt(2)}.</li></ol>`,
+    play: s => {
+      const go = () => {
+        const ps = shuffle(pl()), x = rnd(D.imp), imp = rnd(ps); let i = 0, open = false;
+        const show = () => {
+          if (i >= ps.length) { s.innerHTML = `<div class="bigcard pop"><div class="k">Alle haben geschaut</div><div class="t">${esc(rnd(ps))} fängt an!</div><div class="s">Jeder ein Wort, dann auf 3 zeigen 👉</div></div><button class="btn big alt" id="rv">🔍 Auflösen</button><button class="btn big" id="again">Neue Runde</button>`;
+            $('#rv').onclick = () => { $('#rv').outerHTML = `<div class="drink">Imposter: ${esc(imp)}<small>Wort: <b>${esc(x[1])}</b></small></div>`; boom() }; $('#again').onclick = go; return }
+          s.innerHTML = `<div class="bigcard ${open ? 'spicy' : ''}" id="ic">${open ? (ps[i] === imp ? `<div class="k">${esc(ps[i])}, du bist der</div><div class="t" style="color:var(--red)">IMPOSTER 🤫</div><div class="s">Kategorie: <b>${esc(x[0])}</b></div>` : `<div class="k">${esc(ps[i])} · ${esc(x[0])}</div><div class="t">${esc(x[1])}</div>`) : `<div class="k">Handy an</div><div class="t">${esc(ps[i])}</div><div class="s">Tippen zum Anschauen – keiner schaut mit!</div>`}</div>
+            <button class="btn big ${open ? 'lime' : ''}" id="nx">${open ? 'Verstecken & weitergeben →' : '👁️ Anschauen'}</button>`;
+          $('#nx').onclick = () => { if (open) i++; open = !open; buzz(15); show() };
+        };
+        show();
+      };
+      go();
+    } },
   { id: 'mix', em: '🔥', name: 'Party-Mix', cat: 'Karten', c: '#ff2e7e', desc: 'Zufällige Aufgaben mit euren Namen.', tag: 'Immer gut',
     rules: `<p>Handy rumgeben oder in die Mitte. Karte vorlesen, machen, weiter. Regeln & Viren gelten so lange wie angegeben.</p>`,
     play: s => deckGame(s, () => deck(D.mix, D.mix18), { kicker: 'Party-Mix', sub: 'Vorlesen & machen', spicyFn: isIn(D.mix18) }) },
