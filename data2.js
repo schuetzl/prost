@@ -158,3 +158,27 @@ D.cd = [
 "Reihum: Ein Wort, das 2026 beschreibt. Wer wiederholt, trinkt {1}.","Alle, die 2027 einen Vorsatz haben, trinken {1} darauf.","{p} macht 10 Kniebeugen oder trinkt {2}.",
 "Schnick-Schnack-Schnuck: {p} gegen {p2}. Verlierer trinkt {2}.","Wer hat heute am meisten geredet? Zeigt drauf – der trinkt {2}."
 ];
+
+/* --- Schlagfertig (Quiplash-Stil): Satzanfänge --- */
+D.quip = [
+"Der schlechteste Name für ein Pferd:","Das Letzte, was du bei einem Date sagen solltest:","Ein ehrlicher Name für unsere Freundesgruppe:","Was der Wirt wirklich denkt, wenn wir reinkommen:",
+"Die schlechteste Ausrede, um zu spät zu kommen:","Ein unnötiges Gesetz, das ich einführen würde:","Der Titel meiner Autobiografie:","Was auf meinem Grabstein stehen soll:",
+"Das Schlimmste, was man in einer Silvesternacht rufen kann:","Ein neuer Geschmack für Red Bull:","Der peinlichste Klingelton:","Was ich dem 14-jährigen Ich sagen würde:",
+"Die schlechteste Superkraft:","Ein Wort, das nach Kater klingt:","Was Mama beim Anblick meines Zimmers sagt:","Der schlechteste Name für ein Lokal:",
+"Wofür ich mich 2027 nicht mehr entschuldige:","Die dümmste Frage an einen Lehrer:","Wenn ich Bundeskanzler wäre, wäre mein erstes Gesetz:","Warum ich heute nur ein Bier trinke (Lüge):"
+];
+D.quip18 = [
+"Der schlechteste Anmachspruch bei Tinder:","Was ein Mädchen denkt, wenn wir in die Disco kommen:","Der Titel meiner Dating-App-Bio:","Das Erste, was ich sage, wenn mein Crush mich anschreibt:",
+"Warum ich noch Single bin (ehrlich):","Das schlechteste erste Date:","Was ich beim Fortgehen heimlich übe:"
+];
+/* --- Fake-Fakt (Fibbage-Stil): [Frage mit ___, richtige Antwort] --- */
+D.fib = [
+["Die Hauptstadt von Australien heißt ___.","Canberra"],["Die Hauptstadt von Brasilien heißt ___.","Brasília"],["Die Hauptstadt der Türkei heißt ___.","Ankara"],
+["Die Hauptstadt von Kanada heißt ___.","Ottawa"],["Die Hauptstadt der Schweiz heißt ___.","Bern"],["Die Hauptstadt von Neuseeland heißt ___.","Wellington"],
+["Die Hauptstadt von Marokko heißt ___.","Rabat"],["Die Hauptstadt von Island heißt ___.","Reykjavik"],["Die Hauptstadt von Vietnam heißt ___.","Hanoi"],
+["Das chemische Symbol für Natrium ist ___.","Na"],["Das chemische Symbol für Eisen ist ___.","Fe"],["Der kleinste Planet im Sonnensystem ist ___.","Merkur"],
+["Der Autor von „Faust“ heißt ___.","Goethe"],["Die Mona Lisa hat ___ gemalt.","Leonardo da Vinci"],["Die Amtssprache in Brasilien ist ___.","Portugiesisch"],
+["Der größte Ozean der Erde ist der ___.","Pazifik"],["Der Hauptstadt von Kasachstan heißt ___.","Astana"]
+];
+D.cats = ["Stadt","Land","Tier","Beruf","Essen","Getränk","Promi","Automarke","Pflanze","Fluss","Vorname","Film","Superheld","Sportart","Schulfach","Videospiel","Körperteil","Kleidungsstück","Musikinstrument","Gemüse"];
+D.fib[16][0] = "Die Hauptstadt von Kasachstan heißt ___.";

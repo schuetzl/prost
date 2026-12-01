@@ -24,6 +24,21 @@ function deckGame(s, getCards, { kicker = '', sub = '', spicyFn } = {}) {
 const isIn = arr => t => arr.includes(t);
 
 const OFF = [
+  { id: 'heads', em: '🤔', name: 'Stirnraten', cat: 'Bluffen', c: '#ffc83d', desc: 'Handy an die Stirn – die anderen erklären, du rätst.', tag: 'Neu · 60 s',
+    rules: `<ul><li>Einer hält das Handy mit dem Display nach außen an die Stirn.</li><li>Die anderen erklären den Begriff, ohne ihn zu sagen.</li><li>Ein Zuschauer tippt auf ✅ oder ⏭️.</li><li>Nach 60 Sekunden: Pro ✅ darf der Rater 1 Schluck verteilen. Unter 3 richtig: ${sipsTxt(2)} trinken.</li></ul>`,
+    play: s => {
+      let iv, t, ok, d, i; const words = () => shuffle([...D.draw, ...D.imp.map(x => x[1])]);
+      const start = () => { clearInterval(iv); t = 60; ok = 0; d = words(); i = 0; draw(); iv = setInterval(() => { t--; const e = $('#hT'); if (e) e.textContent = t; if (t <= 5 && t > 0) beep(1200, .05); if (t <= 0) { clearInterval(iv); end() } }, 1000) };
+      const draw = () => { s.innerHTML = `<div class="bigcard pop"><div class="k">⏱️ <span id="hT">${t}</span> s · ✅ ${ok}</div><div class="t" style="font-size:clamp(34px,10vw,56px)">${esc(d[i])}</div></div><div class="choice"><button class="btn big lime" id="hy">✅ Richtig</button><button class="btn big alt" id="hn">⏭️ Weiter</button></div>`; $('#hy').onclick = () => { ok++; i++; beep(1000, .08); draw() }; $('#hn').onclick = () => { i++; draw() } };
+      const end = () => { boom(); s.innerHTML = `<div class="bigcard pop"><div class="k">Zeit!</div><div class="t">${ok} richtig</div><div class="s">${ok >= 3 ? `Rater verteilt ${sipsTxt(ok)} 🎁` : `Rater trinkt ${sipsTxt(2)} 🍺`}</div></div><button class="btn big lime" id="ag">Nochmal</button>`; $('#ag').onclick = start };
+      s.innerHTML = `<div class="bigcard"><div class="k">Stirnraten</div><div class="t">Handy an die Stirn, dann Start</div></div><button class="btn big lime" id="st">Start</button>`; $('#st').onclick = start; s._cleanup = () => clearInterval(iv);
+    } },
+  { id: 'abc', em: '🔤', name: 'Stadt-Land-Fluss', cat: 'Bluffen', c: '#2ff3e0', desc: 'Buchstabe + 3 Kategorien – wer zuletzt fertig ist, trinkt.', tag: 'Neu · reihum',
+    rules: `<ul><li>Ein Buchstabe und 3 Kategorien erscheinen.</li><li>Jeder schreibt (Zettel oder im Kopf) zu jeder Kategorie ein Wort.</li><li>Wer fertig ist, ruft „Stopp!“ – die anderen haben noch 5 Sekunden.</li><li>Doppelte Wörter: ${sipsTxt(1)}. Wer zu wenig hat: ${sipsTxt(2)}.</li></ul>`,
+    play: s => { const go = () => { const l = rnd('ABDEFGHKLMNPRSTW'.split('')), c = shuffle(D.cats).slice(0, 3); s.innerHTML = `<div class="bigcard pop"><div class="k">Buchstabe</div><div class="t" style="font-size:90px;color:var(--lime)">${l}</div><div class="s">${c.map(esc).join(' · ')}</div></div><button class="btn big" id="ng">Neuer Buchstabe</button>`; buzz(15); $('#ng').onclick = go }; go() } },
+  { id: 'flunky', em: '🏐', name: 'Flunkyball', cat: 'Tisch', c: '#ff4d4d', desc: 'Der Klassiker mit Flasche und Ball.', tag: 'Draußen · Team',
+    rules: `<ol><li>Zwei Teams stehen sich gegenüber, in der Mitte steht eine Flasche (Wasser reicht).</li><li>Jeder hat ein Bier. Team A wirft einen Ball auf die Flasche.</li><li>Trifft sie, darf Team A trinken, bis die Flasche wieder steht (Team B holt sie).</li><li>Wer als Erster alles ausgetrunken hat, gewinnt. Wasser/Alkoholfrei geht genauso.</li></ol>`,
+    play: s => { s.innerHTML = `<div class="bigcard pop"><div class="k">Wer fängt an?</div><div class="t" id="fl">?</div></div><button class="btn big lime" id="fg">🎲 Los</button>`; $('#fg').onclick = () => { $('#fl').textContent = rnd(['Team A 🚀', 'Team B 🧨']); buzz(20); beep(900, .1) } } },
   { id: 'imp', em: '🕵️', name: 'Imposter', cat: 'Bluffen', c: '#ff4d4d', desc: 'Handy rumgeben – einer kennt das Wort nicht.', tag: 'Neu · ab 3',
     rules: `<ol><li>Handy reihum geben, jeder schaut geheim auf sein Wort.</li><li>Einer ist der Imposter und kennt nur die Kategorie.</li><li>Reihum sagt jeder ein Wort dazu, dann zeigen alle auf 3 auf den Verdächtigen.</li><li>Imposter erwischt: er trinkt ${sipsTxt(3)}. Entkommen: alle anderen trinken ${sipsTxt(2)}.</li></ol>`,
     play: s => {

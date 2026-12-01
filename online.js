@@ -49,7 +49,7 @@
     c.on('connect', () => { N.conn = true; c.subscribe([base + 'state', base + 'p/+', base + 'ev'], { qos: 1 }); pubMe(); live() });
     c.on('offline', () => { N.conn = false; live() });
     c.on('close', () => { N.conn = false; live() });
-    pubMe();
+    pubMe(); lastWater = Date.now(); keepAwake();
     if (location.hash !== '#raum-' + code) history.replaceState(null, '', '#raum-' + code);
     onChange();
   }
@@ -73,6 +73,9 @@
     }
     Object.assign(N, { cli: null, code: null, st: null, P: {}, myIn: null, key: '', status: 'idle' });
   }
+  let wl = null; const keepAwake = async () => { try { if (navigator.wakeLock && !document.hidden && N.cli) wl = await navigator.wakeLock.request('screen') } catch (e) { } };
+  document.addEventListener('visibilitychange', keepAwake);
+  let lastWater = Date.now(); setInterval(() => { if (N.cli && Date.now() - lastWater > 25 * 60000) { lastWater = Date.now(); toast('💧 Wasserpause – trink ein Glas Wasser!'); buzz([60, 40, 60]) } }, 30000);
   addEventListener('pagehide', () => { if (N.cli) N.cli.publish(N.base + 'p/' + me.id, '', { retain: true, qos: 0 }) });
   addEventListener('pageshow', () => { if (N.cli) pubMe() });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && N.cli) pubMe() });
@@ -152,6 +155,11 @@
   function drawStroke(x, s, W) { if (!s || !Array.isArray(s.p) || s.p.length < 4) return; stStyle(x, s, W); x.beginPath(); x.moveTo(s.p[0] * W, s.p[1] * W); for (let i = 2; i < s.p.length; i += 2)x.lineTo(s.p[i] * W, s.p[i + 1] * W); x.stroke() }
   function drawAll(cv) { if (!cv) return; syncDraw(); const x = cv.getContext('2d'); x.fillStyle = '#15101f'; x.fillRect(0, 0, cv.width, cv.height); N.draw.s.forEach(s => drawStroke(x, s, cv.width)) }
 
+
+  /* ---------- Text-Phase-Helfer (Schlagfertig, Fake-Fakt) ---------- */
+  function wForm(my, ph) { return typeof my === 'string' ? `<div class="status ok">Abgeschickt ✓ – warte auf die anderen</div>` : `<form id="wf" class="list"><textarea id="wt" maxlength="60" rows="2" placeholder="${ph}" autocomplete="off"></textarea><button class="btn big lime">Abschicken</button></form>` }
+  function bindW(el) { const f = el.querySelector('#wf'); if (f) f.onsubmit = e => { e.preventDefault(); const v = f.querySelector('#wt').value.trim(); if (!v) return toast('Schreib was'); setInput(v.slice(0, 60)); fullRender(true) } }
+  const strIns = inp => Object.entries(inp).filter(([, v]) => typeof v === 'string' && v.trim());
   /* ---------- Online-Spiele ---------- */
   const OG = {
     who: {
@@ -450,6 +458,74 @@
       host: st => Date.now() > st.t0 + 60000 ? (() => { const s = clone(st); s.round++; s.qn++; s.t0 = Date.now(); s.q = OG.nyecd.make(s); return s })() : null,
       resolve: () => ({ drink: [] })
     },
+    quip: {
+      em: '😂', name: 'Schlagfertig', desc: 'Alle ergänzen denselben Satz – die lustigste Antwort gewinnt.', tag: 'Quiplash-Stil', c: '#ff2e7e', num: true, dur: 75000, mr: 2,
+      make: st => ({ ph: 'w', t: pick(st, 'quip', deck(D.quip, D.quip18, st.cfg.spicy)) }),
+      showIn: st => true,
+      q: (st, my) => {
+        const q = st.q, sp = D.quip18.includes(q.t);
+        if (q.ph === 'w') return `<div class="bigcard pop ${sp ? 'spicy' : ''}"><div class="k">Ergänze – anonym</div><div class="t">${esc(q.t)}</div></div>${timerBar()}${wForm(my, 'Deine lustigste Antwort …')}`;
+        return `<div class="bigcard pop" style="min-height:100px"><div class="k">Was ist am lustigsten?</div><div class="t" style="font-size:18px">${esc(q.t)}</div></div>${timerBar()}
+          <div class="vote one">${q.a.map((a, i) => { const own = dec(a.z) === me.id; return `<button data-v="${i}" class="${my === i ? 'on' : ''}" ${own ? 'disabled' : ''}>„${esc(a.t)}“${own ? ' (deins)' : ''}</button>` }).join('')}</div>`;
+      },
+      bind: bindW,
+      host: (st, inp) => { if (st.q.ph !== 'w') return null; const ps = players(); if (ps.length < 2 || !ps.every(p => typeof inp[p.id] === 'string')) return null; return OG.quip.toV(st, inp) },
+      toV: (st, inp) => { const s2 = adv(st, 'v', 45000); s2.q.a = shuffle(strIns(inp)).map(([id, t]) => ({ t: t.slice(0, 60), z: enc(id, st.round) })); return s2 },
+      ready: (st, inp) => st.q.ph === 'v' && players().every(p => typeof inp[p.id] === 'number' || st.q.a.every(a => dec(a.z) === p.id)),
+      timeout: (st, inp) => st.q.ph === 'w' ? (strIns(inp).length >= 2 ? OG.quip.toV(st, inp) : 'resolve') : 'resolve',
+      resolve: (st, inp) => {
+        if (st.q.ph === 'w') return { none: true, drink: [] };
+        const cnt = st.q.a.map(() => 0); Object.entries(inp).forEach(([id, v]) => { if (typeof v === 'number' && cnt[v] !== undefined && dec(st.q.a[v].z) !== id) cnt[v]++ });
+        const au = st.q.a.map(a => dec(a.z)), mx = Math.max(...cnt), mn = Math.min(...cnt);
+        const win = au.filter((_, i) => mx > 0 && cnt[i] === mx), drink = mx > mn && au.length > 2 ? au.filter((_, i) => cnt[i] === mn).map(id => [id, 2, 'am wenigsten lustig']) : [];
+        return { au, cnt, win, drink, give: win.map(id => [id, 3]), pts: win, stat: win.map(id => ['funny', id, 1]) };
+      },
+      res: (st, r) => r.none ? `<div class="drink" style="background:var(--card2)">Zu wenig Antworten 🤷</div>` : `<div class="list">${st.q.a.map((a, i) => `<div style="flex-direction:column;align-items:flex-start;gap:3px;${r.win.includes(r.au[i]) ? 'background:color-mix(in srgb,var(--pink) 28%,var(--card))' : ''}"><span>${r.win.includes(r.au[i]) ? '👑 ' : ''}„${esc(a.t)}“</span><span class="cnt" style="text-align:left">✍️ ${nm(r.au[i])} · ${r.cnt[i]} Stimme${r.cnt[i] === 1 ? '' : 'n'}</span></div>`).join('')}</div>`
+    },
+    fib: {
+      em: '🧐', name: 'Fake-Fakt', desc: 'Erfinde eine falsche Antwort, die echt klingt – und finde die richtige.', tag: 'Fibbage-Stil', c: '#5b7cff', num: true, dur: 60000, mr: 2,
+      make: st => { const x = pick(st, 'fib', D.fib); return { ph: 'w', t: x[0], r: enc(x[1], st.qn) } },
+      showIn: st => true,
+      q: (st, my) => {
+        const q = st.q;
+        if (q.ph === 'w') return `<div class="bigcard pop"><div class="k">Schreib eine glaubhafte Fake-Antwort</div><div class="t">${esc(q.t)}</div></div>${timerBar()}${wForm(my, 'Falsche, aber echt klingende Antwort …')}`;
+        return `<div class="bigcard pop" style="min-height:100px"><div class="k">Was stimmt wirklich?</div><div class="t" style="font-size:18px">${esc(q.t)}</div></div>${timerBar()}
+          <div class="vote one">${q.a.map((a, i) => { const own = dec(a.z) === me.id; return `<button data-v="${i}" class="${my === i ? 'on' : ''}" ${own ? 'disabled' : ''}>${esc(a.t)}${own ? ' (deine Fake-Antwort)' : ''}</button>` }).join('')}</div>`;
+      },
+      bind: bindW,
+      host: (st, inp) => { if (st.q.ph !== 'w') return null; const ps = players(); if (ps.length < 2 || !ps.every(p => typeof inp[p.id] === 'string')) return null; return OG.fib.toV(st, inp) },
+      toV: (st, inp) => {
+        const real = dec(st.q.r), seen = [norm(real)], a = [{ t: real, z: enc('-', st.round) }];
+        shuffle(strIns(inp)).forEach(([id, t]) => { const n = norm(t); if (!n || seen.includes(n) || guessOk(t, real)) return; seen.push(n); a.push({ t: t.slice(0, 60), z: enc(id, st.round) }) });
+        if (a.length < 2) return 'resolve'; const s2 = adv(st, 'v', 45000); s2.q.a = shuffle(a); return s2;
+      },
+      ready: (st, inp) => st.q.ph === 'v' && players().every(p => typeof inp[p.id] === 'number'),
+      timeout: (st, inp) => st.q.ph === 'w' ? (strIns(inp).length >= 1 ? OG.fib.toV(st, inp) : 'resolve') : 'resolve',
+      resolve: (st, inp) => {
+        if (st.q.ph === 'w') return { none: true, real: dec(st.q.r), drink: [] };
+        const drink = [], give = [], pts = [], stat = []; const real = st.q.a.findIndex(a => dec(a.z) === '-');
+        players().forEach(p => { const v = inp[p.id]; if (typeof v !== 'number' || !st.q.a[v]) { drink.push([p.id, 1, 'nicht abgestimmt']); return } const au = dec(st.q.a[v].z); if (au === '-') pts.push(p.id); else { drink.push([p.id, 2, 'auf Fake reingefallen']); if (pById(au)) { give.push([au, 2]); stat.push(['poker', au, 1]) } } });
+        return { real, drink, give, pts, stat, picks: Object.fromEntries(players().map(p => [p.id, inp[p.id]])) };
+      },
+      res: (st, r) => r.none ? `<div class="drink" style="background:var(--card2)">Richtig wäre: <b>${esc(r.real)}</b></div>` : `<div class="list">${st.q.a.map((a, i) => { const au = dec(a.z), who = players().filter(p => r.picks[p.id] === i).map(p => p.em).join(' '); return `<div style="flex-direction:column;align-items:flex-start;gap:3px;${au === '-' ? 'background:color-mix(in srgb,var(--lime) 22%,var(--card))' : ''}"><span>${au === '-' ? '✅ ' : '🎭 '}${esc(a.t)}</span><span class="cnt" style="text-align:left">${au === '-' ? 'Das war richtig' : 'Fake von ' + nm(au)} · ${who || 'keiner'}</span></div>` }).join('')}</div>`
+    },
+    abc: {
+      em: '🔤', name: 'Buchstaben-Battle', desc: 'Ein Buchstabe, 3 Kategorien. Gleiche Wörter zählen weniger – und kosten Schlucke.', tag: 'Tempo · 45 s', c: '#2ff3e0', dur: 45000, mr: 2,
+      make: st => ({ l: rnd('ABDEFGHKLMNPRSTW'.split('')), c: shuffle(D.cats).slice(0, 3) }),
+      q: (st, my) => `<div class="bigcard pop" style="min-height:130px"><div class="k">Alle Wörter mit</div><div class="t" style="font-size:64px;color:var(--lime)">${esc(st.q.l)}</div></div>${timerBar()}` +
+        (Array.isArray(my) ? `<div class="status ok">Abgeschickt ✓</div>` : `<form id="af2" class="list">${st.q.c.map((c, i) => `<input type="text" id="a${i}" placeholder="${esc(c)} mit ${esc(st.q.l)}" maxlength="24" autocomplete="off">`).join('')}<button class="btn big lime">Fertig</button></form>`),
+      bind: (el, st) => { const f = el.querySelector('#af2'); if (f) f.onsubmit = e => { e.preventDefault(); setInput([0, 1, 2].map(i => f.querySelector('#a' + i).value.trim().slice(0, 24))); fullRender(true) } },
+      resolve: (st, inp) => {
+        const l = norm(st.q.l), sc = {}, dup = {}; players().forEach(p => { sc[p.id] = 0; dup[p.id] = 0 });
+        const words = st.q.c.map((_, i) => { const m = {}; players().forEach(p => { const v = Array.isArray(inp[p.id]) ? inp[p.id][i] : ''; const n = norm(v); if (n.length >= 2 && n[0] === l) (m[n] = m[n] || []).push(p.id) }); return m });
+        words.forEach(m => Object.values(m).forEach(ids => ids.forEach(id => { sc[id] += ids.length === 1 ? 2 : 1; if (ids.length > 1) dup[id]++ })));
+        const v = Object.values(sc), mx = Math.max(...v), mn = Math.min(...v); const drink = [];
+        players().forEach(p => { if (dup[p.id]) drink.push([p.id, dup[p.id], 'doppelte Wörter']); else if (mx > mn && sc[p.id] === mn) drink.push([p.id, 2, 'zu wenig Punkte']) });
+        const top = mx > 0 ? Object.keys(sc).filter(i => sc[i] === mx) : [];
+        return { sc, inp: Object.fromEntries(players().map(p => [p.id, Array.isArray(inp[p.id]) ? inp[p.id] : []])), drink, give: top.map(i => [i, 3]), pts: top };
+      },
+      res: (st, r) => `<div class="res">${Object.entries(r.sc).sort((a, b) => b[1] - a[1]).map(([id, n]) => `<div class="r" style="flex-wrap:wrap"><span>${nm(id)}</span><span class="n">${n}</span><span class="cnt" style="width:100%;text-align:left">${(r.inp[id] || []).map(x => esc(x || '–')).join(' · ')}</span></div>`).join('')}</div>`
+    },
     cards: {
       em: '🔥', name: 'Party-Mix', desc: 'Gemeinsame Karten mit euren Namen auf allen Handys.', tag: 'Locker', c: '#ffc83d', noReady: true, noRes: true,
       make: st => { const c = cust('mix'); return { t: pick(st, 'mix' + c.length, deck(D.mix.concat(D.nye, c, c, c), D.mix18, st.cfg.spicy)), names: someNames() } },
@@ -457,8 +533,8 @@
       resolve: () => ({ drink: [] })
     }
   };
-  const GROUPS = [['🗳️ Abstimmen & Enthüllen', ['who', 'never', 'wyr', 'poll', 'whowas']], ['⚔️ Teams & Duelle', ['quiz', 'guess', 'react', 'tap']], ['🃏 Bluffen & Taktik', ['imp', 'lie', 'draw', 'auk']], ['🌪️ Chaos', ['bomb', 'spot', 'bingo', 'cards']], ['🎆 Silvester', ['nyecd', 'vors']]];
-  const MARATHON = ['who', 'never', 'wyr', 'poll', 'quiz', 'guess', 'react', 'tap', 'bomb', 'spot', 'imp', 'lie', 'draw', 'whowas', 'auk'];
+  const GROUPS = [['🗳️ Abstimmen & Enthüllen', ['who', 'never', 'wyr', 'poll', 'whowas']], ['⚔️ Teams & Duelle', ['quiz', 'guess', 'react', 'tap', 'abc']], ['🃏 Bluffen & Taktik', ['imp', 'lie', 'fib', 'quip', 'draw', 'auk']], ['🌪️ Chaos', ['bomb', 'spot', 'bingo', 'cards']], ['🎆 Silvester', ['nyecd', 'vors']]];
+  const MARATHON = ['who', 'never', 'wyr', 'poll', 'quiz', 'guess', 'react', 'tap', 'bomb', 'spot', 'imp', 'lie', 'draw', 'whowas', 'auk', 'quip', 'fib', 'abc'];
   const AUTO_MS = 12000;
 
   function bars(rows) { const mx = Math.max(1, ...rows.map(r => r[1])); return `<div class="res">${rows.map(([l, n]) => `<div class="r"><div class="fill" style="transform:scaleX(${n / mx})"></div><span>${l}</span><span class="n">${n}</span></div>`).join('') || '<div class="cnt">Keine Stimmen</div>'}</div>` }
@@ -646,7 +722,7 @@
     const S = st.stat || {}; const L = [];
     const add = (em, t, x, unit) => { if (x) L.push({ em, t, who: nmS(x[0]), n: x[1] + ' ' + (x[1] === 1 ? unit[0] : unit[1]) }) };
     add('🍺', 'Säufer des Abends', top(sipsAll), ['Schluck', 'Schlucke']); if (ids.length > 1) add('😇', 'Heiligenschein', top(sipsAll, true), ['Schluck', 'Schlucke']);
-    add('🧠', 'Superhirn', top(st.pts), ['Punkt', 'Punkte']); add('👉', 'Meistgewählt', top(S.voted), ['Stimme', 'Stimmen']); add('🕵️', 'Pokerface', top(S.poker), ['mal geblufft', 'mal geblufft']);
+    add('🧠', 'Superhirn', top(st.pts), ['Punkt', 'Punkte']); add('👉', 'Meistgewählt', top(S.voted), ['Stimme', 'Stimmen']); add('🤡', 'Comedian', top(S.funny), ['Sieg', 'Siege']); add('🕵️', 'Pokerface', top(S.poker), ['mal geblufft', 'mal geblufft']);
     add('🚨', 'Schlechtester Lügner', top(S.caught), ['mal erwischt', 'mal erwischt']); add('💥', 'Bombenmagnet', top(S.boom), ['Explosion', 'Explosionen']); add('🎯', 'Lieblingsopfer', top(S.victim), ['Aufgabe', 'Aufgaben']);
     const tp = st.tp || {}; if ((tp.A || 0) !== (tp.B || 0)) { const w = tp.A > tp.B ? 'A' : 'B'; L.push({ em: TEAM[w].e, t: 'Sieger-Team', who: 'Team ' + TEAM[w].n, n: (tp[w] || 0) + ':' + (tp[w === 'A' ? 'B' : 'A'] || 0) }) }
     const total = Object.values(sipsAll).reduce((a, b) => a + b, 0);
@@ -686,7 +762,7 @@
   function gameView(og) {
     const st = N.st, g = OG[st.game]; if (!g) { og.innerHTML = '<div class="cnt">Unbekanntes Spiel</div>'; return }
     const my = N.myIn && N.myIn.r === st.round ? N.myIn.v : undefined;
-    const head = `<div class="ghead"><div class="em">${g.em}</div><div><h2>${g.name}</h2><p>Runde ${st.qn || 1}${g.team ? ` · ${TEAM[me.team].e} du bist Team ${TEAM[me.team].n}` : ''}</p></div></div>`;
+    const head = `<div class="ghead"><div class="em">${g.em}</div><div><h2>${g.name}</h2><p>${st.qn === 1 ? esc(g.desc) + '<br>' : ''}Runde ${st.qn || 1}${g.team ? ` · ${TEAM[me.team].e} du bist Team ${TEAM[me.team].n}` : ''}</p></div></div>`;
     let body = '';
     if (st.stage === 'q') body = g.q(st, my && typeof my === 'object' && 'pass' in my ? undefined : my);
     else {
