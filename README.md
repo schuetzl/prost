@@ -1,4 +1,4 @@
-# PROST! – Trinkspiele
+# Schützenfest – Trinkspiele
 
 Statische Seite für GitHub Pages (wie Brainix). Kein Build nötig.
 

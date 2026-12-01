@@ -745,7 +745,7 @@
   async function shareImg(A) {
     const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const x = c.getContext('2d');
     const g = x.createLinearGradient(0, 0, 1080, 1350); g.addColorStop(0, '#3b1650'); g.addColorStop(.55, '#120e1a'); g.addColorStop(1, '#13203f'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
-    x.fillStyle = '#c8ff3d'; x.font = '900 120px Unbounded, sans-serif'; x.fillText('PROST!', 70, 180);
+    x.fillStyle = '#c8ff3d'; x.font = '900 84px Unbounded, sans-serif'; x.fillText('SCHÜTZENFEST', 70, 180);
     x.fillStyle = '#fbf7ff'; x.font = '600 40px "Space Grotesk", sans-serif'; const d = new Date(); x.fillText(`Der Abend · ${d.toLocaleDateString('de-AT')} · ${A.total} Schlucke`, 74, 250);
     let y = 340; A.L.slice(0, 8).forEach(a => {
       x.fillStyle = 'rgba(255,255,255,.07)'; x.beginPath(); x.roundRect ? x.roundRect(60, y - 70, 960, 110, 28) : x.rect(60, y - 70, 960, 110); x.fill();
@@ -756,7 +756,7 @@
     });
     x.fillStyle = '#a497b8'; x.font = '500 30px "Space Grotesk", sans-serif'; x.fillText('schuetzl.github.io/prost', 70, 1300);
     const blob = await new Promise(r => c.toBlob(r, 'image/png')); const file = new File([blob], 'prost-abend.png', { type: 'image/png' });
-    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'PROST! – Der Abend' }); return } } catch (e) { return }
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Schützenfest – Der Abend' }); return } } catch (e) { return }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'prost-abend.png'; a.click(); toast('Bild gespeichert 📸');
   }
   function gameView(og) {
@@ -817,8 +817,8 @@
   }
   async function share() {
     const url = location.origin + location.pathname + '#raum-' + N.code;
-    const text = `Komm in meinen PROST!-Raum 🍻 Code: ${N.code}`;
-    try { if (navigator.share) { await navigator.share({ title: 'PROST!', text, url }); return } } catch (e) { return }
+    const text = `Komm zum Schützenfest 🎯🍻 Code: ${N.code}`;
+    try { if (navigator.share) { await navigator.share({ title: 'Schützenfest', text, url }); return } } catch (e) { return }
     try { await navigator.clipboard.writeText(text + ' ' + url); toast('Link kopiert – ab in die Gruppe!') } catch (e) { toast('Code: ' + N.code) }
   }
 

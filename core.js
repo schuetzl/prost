@@ -102,7 +102,7 @@ function countdown() {
   const party = new Date('2026-12-31T20:00:00'), ny = new Date('2027-01-01T00:00:00'), now = new Date();
   let diff = party - now, lbl = 'bis zur Silvester-Party';
   if (diff <= 0) { diff = ny - now; lbl = 'bis 2027' }
-  if (now >= ny && now - ny < 6e5 && !countdown.fired) { countdown.fired = true; fireworks(15000); overlay(`<div style="text-align:center"><div style="font-size:80px">🎆</div><h2 style="font-size:34px;margin:8px 0">PROST NEUJAHR!</h2><p class="hint" style="font-size:16px">Willkommen in 2027 🥂</p><button class="btn big lime" onclick="closeOverlay()">Prost! 🍾</button></div>`) }
+  if (now >= ny && now - ny < 6e5 && !countdown.fired) { countdown.fired = true; fireworks(15000); overlay(`<div style="text-align:center"><div style="font-size:80px">🎆</div><h2 style="font-size:34px;margin:8px 0">SCHÜTZENFEST – PROST NEUJAHR!</h2><p class="hint" style="font-size:16px">Willkommen in 2027 🥂</p><button class="btn big lime" onclick="closeOverlay()">Prost! 🍾</button></div>`) }
   const el = $('#cd'); if (!el) return;
   if (diff <= 0) { el.innerHTML = '<div><b>🎆</b><small>Prost Neujahr!</small></div>'; return }
   const d = Math.floor(diff / 864e5), h = Math.floor(diff / 36e5) % 24, m = Math.floor(diff / 6e4) % 60, s = Math.floor(diff / 1e3) % 60;
