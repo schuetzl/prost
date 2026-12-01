@@ -232,3 +232,105 @@ textarea{resize:none}
 .logo{font-size:19px;white-space:nowrap}
 .hero h1{font-size:clamp(36px,10.2vw,80px)}
 .top{flex-wrap:nowrap}.logo{font-size:15px;gap:4px;flex:none}.top .row{flex-wrap:nowrap;gap:4px!important}.top .pill{padding:6px 8px;font-size:12px}
+
+/* =====================================================
+   v4 – Jahrmarkt-/Festival-Poster-Look
+   ===================================================== */
+:root{--bg:#0b0b10;--bg2:#15151d;--card:#1a1a24;--card2:#24242f;--line:#3a3a4a;--lime:#d4ff3a;--pink:#ff3d8b;--blue:#4f6bff;--gold:#ffd23d;--cyan:#33f0e0;--r:20px;--ink:#0b0b10}
+html,body{background:var(--bg)}
+.bg{background-image:radial-gradient(rgba(255,255,255,.09) 1.4px,transparent 1.6px);background-size:22px 22px}
+.bg i{display:none}.bg::after{display:none}
+.wrap{padding-top:calc(max(14px,env(safe-area-inset-top)) + 4px)}
+/* Lauftext */
+.tape{background:var(--lime);color:var(--ink);overflow:hidden;white-space:nowrap;border-bottom:3px solid var(--ink);transform:rotate(-1.2deg) scale(1.04);margin:8px 0 6px;font-family:Unbounded;font-weight:900;font-size:13px;position:relative;z-index:5;box-shadow:0 4px 0 var(--pink)}
+.tape>div{display:inline-flex;animation:tape 28s linear infinite}
+.tape span{padding:8px 22px}
+@keyframes tape{to{transform:translateX(-50%)}}
+/* Logo als Sticker */
+.logo{background:var(--pink);color:#fff;padding:7px 11px;border-radius:10px;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--lime);transform:rotate(-2.5deg);font-size:15px}
+.logo b{color:var(--ink);background:var(--lime);padding:0 4px;border-radius:5px}
+.pill{background:var(--card);border:2px solid var(--line);color:#cfcfe0;font-weight:700}
+.pill.on{background:var(--lime);color:var(--ink);border-color:var(--ink);box-shadow:3px 3px 0 var(--pink)}
+/* Hero */
+.hero{background:var(--lime);color:var(--ink);border:3px solid var(--ink);border-radius:26px;box-shadow:8px 8px 0 var(--pink);padding:26px 20px 22px}
+.hero h1{color:var(--ink);font-weight:900;letter-spacing:-.045em}
+.hero h1 span{background:none;color:var(--pink);-webkit-text-stroke:2px var(--ink);text-shadow:4px 4px 0 var(--ink)}
+.hero p{color:#25260f;font-weight:600}
+.hero .emo{filter:drop-shadow(5px 5px 0 rgba(0,0,0,.55))}
+.cd div{background:var(--ink);border-radius:12px}
+.cd b{color:var(--lime)}.cd small{color:#a8a8b8}
+.cd div[style]{background:none!important;color:#25260f!important;font-weight:700}
+.stickers{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.stk{font-family:Unbounded;font-weight:800;font-size:11px;padding:6px 10px;border:2.5px solid var(--ink);border-radius:999px;background:#fff;color:var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.stk.s1{transform:rotate(-3deg);background:var(--gold)}.stk.s2{transform:rotate(2deg);background:var(--cyan)}.stk.s3{transform:rotate(-1.5deg);background:var(--pink);color:#fff}.stk.s4{transform:rotate(3deg)}
+/* Modus-Karten */
+.mode{border:3px solid var(--ink);border-radius:22px;box-shadow:6px 6px 0 #fff;transition:transform .12s,box-shadow .12s;color:var(--ink)}
+.mode:active{transform:translate(5px,5px);box-shadow:1px 1px 0 #fff}
+.mode.on1{background:var(--pink);color:#fff}
+.mode.on2{background:var(--gold);border:3px solid var(--ink);color:var(--ink)}
+.mode h3{font-weight:900}.mode p{opacity:1;font-weight:600}
+.badge{background:var(--ink);color:var(--lime)}
+/* Boxen */
+section.box{background:var(--card);backdrop-filter:none;border:2.5px solid #fff;border-radius:20px;box-shadow:5px 5px 0 rgba(255,255,255,.18)}
+.secttl h2{font-weight:900}
+input[type=text],select,textarea,input[type=number]{background:var(--bg2);border:2.5px solid var(--line);border-radius:12px}
+input[type=text]:focus,select:focus,textarea:focus,input[type=number]:focus{border-color:var(--lime);box-shadow:0 0 0 3px rgba(212,255,58,.25)}
+/* Chunky Buttons */
+.btn{background:var(--pink);color:#fff;border:2.5px solid var(--ink);border-radius:14px;box-shadow:0 5px 0 var(--ink),0 5px 0 2.5px rgba(255,255,255,.25);font-weight:800;transition:transform .08s,box-shadow .08s;transform:translateY(0)}
+.btn:active{transform:translateY(5px);box-shadow:0 0 0 var(--ink)}
+.btn.alt{background:var(--card2);color:#fff;border:2.5px solid #fff}
+.btn.lime{background:var(--lime);color:var(--ink)}
+.btn.blue{background:var(--blue)}
+.btn.gold{background:var(--gold);color:var(--ink)}
+.btn.on{background:var(--lime);color:var(--ink)}
+.btn.huge,.btn.big{margin-bottom:5px}
+.chip{border:2px solid var(--line)}
+/* Spielkarten (Auswahl) */
+.game{background:var(--c,var(--pink));color:var(--ink);border:3px solid var(--ink);border-radius:18px;box-shadow:5px 5px 0 #fff;transition:transform .1s,box-shadow .1s}
+.game::before{display:none}
+.game:active:not(:disabled){transform:translate(4px,4px);box-shadow:1px 1px 0 #fff}
+.game h3{font-weight:900}.game p{color:rgba(11,11,16,.78);font-weight:600}
+.game .tag{color:var(--ink);background:rgba(255,255,255,.55);align-self:flex-start;padding:3px 8px;border-radius:999px;font-weight:800}
+.game:nth-child(odd){transform:rotate(-.6deg)}.game:nth-child(even){transform:rotate(.6deg)}
+.game:disabled{opacity:.88}
+.game .em{filter:drop-shadow(2px 2px 0 rgba(0,0,0,.35))}
+.grp{font-family:Unbounded;color:var(--lime)!important}
+.tabs button{border:2px solid var(--line);font-weight:800}
+.tabs button.on{background:var(--lime);color:var(--ink);border-color:var(--ink);box-shadow:3px 3px 0 var(--pink)}
+/* Spielfläche */
+.stage{background:var(--bg2);border:2.5px solid #fff;border-radius:22px;box-shadow:6px 6px 0 rgba(255,255,255,.18)}
+.bigcard{background:var(--gold);color:var(--ink);border:3px solid var(--ink);border-radius:20px;box-shadow:6px 6px 0 #fff;transform:rotate(-.8deg)}
+.bigcard.spicy{background:var(--pink);color:#fff}
+.bigcard .k{color:var(--ink);background:var(--ink);color:var(--lime);padding:4px 10px;border-radius:999px;letter-spacing:.1em}
+.bigcard .s{color:rgba(11,11,16,.72);font-weight:600}
+.bigcard.spicy .s{color:rgba(255,255,255,.85)}
+.bigcard [style*="color:var(--lime)"]{color:var(--ink)!important;-webkit-text-stroke:0}
+.bigcard [style*="color:var(--red)"]{color:#d10f2c!important}
+.bigcard.spicy [style*="color:var(--red)"]{color:var(--ink)!important}
+.bigcard.secret{background:var(--cyan)}
+.ghead h2{font-weight:900}
+.vote button{background:var(--card2);border:2.5px solid var(--line);border-radius:14px;box-shadow:0 4px 0 rgba(0,0,0,.5);transition:transform .08s,box-shadow .08s}
+.vote button:active:not(:disabled){transform:translateY(4px);box-shadow:none}
+.vote button.on{background:var(--lime);color:var(--ink);border-color:var(--ink)}
+.timer{background:var(--card2);border:2px solid var(--line);height:12px}
+.timer i{background:repeating-linear-gradient(45deg,var(--pink) 0 10px,var(--gold) 10px 20px)}
+.res .r{background:var(--card2);border:2px solid var(--line);border-radius:12px}
+.res .r .fill{background:rgba(255,61,139,.45)}
+.drink{background:var(--pink);border:3px solid var(--ink);box-shadow:5px 5px 0 #fff;transform:rotate(.6deg);border-radius:16px}
+.list>div{background:var(--card2);border:2px solid var(--line);border-radius:12px}
+.lb div{background:var(--card2);border:2px solid var(--line)}
+.team{border-width:2.5px}
+.team.A{border-color:var(--A)}.team.B{border-color:var(--B)}
+.teamscore div{border:2.5px solid var(--ink);box-shadow:3px 3px 0 #fff}
+.reactpad,.tappad{border:4px solid #fff;box-shadow:6px 6px 0 rgba(255,255,255,.25)}
+.bingo button{border:2.5px solid var(--line);font-weight:700}
+.bingo button.on{background:var(--lime);color:var(--ink);border-color:var(--ink);box-shadow:2px 2px 0 var(--pink)}
+.aw{border:2.5px solid #fff;box-shadow:4px 4px 0 rgba(255,255,255,.2);border-radius:16px}
+.codebox .c{color:var(--ink);background:var(--lime);display:inline-block;padding:2px 18px;border-radius:14px;border:3px solid var(--ink);box-shadow:5px 5px 0 var(--pink);transform:rotate(-2deg);margin:6px 0 10px}
+.toast{background:var(--lime);color:var(--ink);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--pink);font-family:Unbounded;font-size:13px}
+.back{color:#fff;font-weight:800}
+.overlay .panel{border:3px solid #fff;box-shadow:8px 8px 0 var(--pink)}
+.foot{font-weight:600}
+.nyclock{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--gold);text-shadow:4px 4px 0 var(--pink)}
+.top .pill{padding:6px 8px}
+@media (max-width:420px){.tape{margin-top:2px}}
