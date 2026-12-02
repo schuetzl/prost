@@ -136,6 +136,7 @@ function route() {
   const h = location.hash.slice(1);
   window.stopOffline && stopOffline();
   if (!h) return show('home');
+  if (h === 'rueckblick') { VIEWS.year(); return show('year') }
   if (h === 'spiele') { VIEWS.offlineList(); return show('offline') }
   if (h.startsWith('spiel-')) { if (VIEWS.offlineGame(h.slice(6))) return show('game'); return go('offline') }
   if (h.startsWith('tv-')) { VIEWS.tv(h.slice(3).toUpperCase()); return show('online') }
@@ -144,3 +145,16 @@ function route() {
 }
 addEventListener('hashchange', route);
 addEventListener('DOMContentLoaded', route);
+
+// Disco-Licht (weiches Pulsieren, kein Strobe)
+(function () {
+  const b = document.getElementById('discoPill'); if (!b) return; let on = false, iv, i = 0; const C = ['#ff3df2', '#3df2ff', '#b6ff3d', '#ffc83d', '#8a5bff'];
+  const stop = () => { on = false; clearInterval(iv); document.body.style.boxShadow = ''; b.classList.remove('on') };
+  b.onclick = () => {
+    if (on) return stop();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return toast('Bewegungen sind in deinem Handy reduziert – Disco-Licht aus');
+    if (!confirm('Disco-Licht: sanft wechselnde Farben am Bildschirmrand. Nicht nutzen bei Lichtempfindlichkeit/Epilepsie. Einschalten?')) return;
+    on = true; b.classList.add('on'); document.body.style.transition = 'box-shadow .5s';
+    iv = setInterval(() => { document.body.style.boxShadow = 'inset 0 0 120px 30px ' + C[i++ % C.length] + '88' }, 600);
+  };
+})();

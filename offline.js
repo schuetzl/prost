@@ -37,10 +37,10 @@ const OFF = [
     rules: `<ul><li>Ein Buchstabe und 3 Kategorien erscheinen.</li><li>Jeder schreibt (Zettel oder im Kopf) zu jeder Kategorie ein Wort.</li><li>Wer fertig ist, ruft „Stopp!“ – die anderen haben noch 5 Sekunden.</li><li>Doppelte Wörter: ${sipsTxt(1)}. Wer zu wenig hat: ${sipsTxt(2)}.</li></ul>`,
     play: s => { const go = () => { const l = rnd('ABDEFGHKLMNPRSTW'.split('')), c = shuffle(D.cats).slice(0, 3); s.innerHTML = `<div class="bigcard pop"><div class="k">Buchstabe</div><div class="t" style="font-size:90px;color:var(--lime)">${l}</div><div class="s">${c.map(esc).join(' · ')}</div></div><button class="btn big" id="ng">Neuer Buchstabe</button>`; buzz(15); $('#ng').onclick = go }; go() } },
   { id: 'flunky', em: '🏐', name: 'Flunkyball', cat: 'Tisch', c: '#ff4d4d', desc: 'Der Klassiker mit Flasche und Ball.', tag: 'Draußen · Team',
-    rules: `<ol><li>Zwei Teams stehen sich gegenüber, in der Mitte steht eine Flasche (Wasser reicht).</li><li>Jeder hat ein Bier. Team A wirft einen Ball auf die Flasche.</li><li>Trifft sie, darf Team A trinken, bis die Flasche wieder steht (Team B holt sie).</li><li>Wer als Erster alles ausgetrunken hat, gewinnt. Wasser/Alkoholfrei geht genauso.</li></ol>`,
+    rules: `<ol><li>Zwei Teams stehen sich gegenüber, in der Mitte steht eine Flasche (Wasser reicht).</li><li>Jeder hat ein Bier. Team A wirft einen Ball auf die Flasche.</li><li>Trifft sie, darf Team A trinken, bis die Flasche wieder steht (Team B holt sie).</li><li>Wer als Erster alles ausgetrunken hat, gewinnt. Wasser oder Alkoholfreies geht genauso.</li></ol>`,
     play: s => { s.innerHTML = `<div class="bigcard pop"><div class="k">Wer fängt an?</div><div class="t" id="fl">?</div></div><button class="btn big lime" id="fg">🎲 Los</button>`; $('#fg').onclick = () => { $('#fl').textContent = rnd(['Team A 🚀', 'Team B 🧨']); buzz(20); beep(900, .1) } } },
-  { id: 'imp', em: '🕵️', name: 'Imposter', cat: 'Bluffen', c: '#ff4d4d', desc: 'Handy rumgeben – einer kennt das Wort nicht.', tag: 'Neu · ab 3',
-    rules: `<ol><li>Handy reihum geben, jeder schaut geheim auf sein Wort.</li><li>Einer ist der Imposter und kennt nur die Kategorie.</li><li>Reihum sagt jeder ein Wort dazu, dann zeigen alle auf 3 auf den Verdächtigen.</li><li>Imposter erwischt: er trinkt ${sipsTxt(3)}. Entkommen: alle anderen trinken ${sipsTxt(2)}.</li></ol>`,
+  { id: 'imp', em: '🕵️', name: 'Imposter', cat: 'Bluffen', c: '#ff4d4d', desc: 'Handy herumreichen – einer kennt das Wort nicht.', tag: 'Neu · ab 3',
+    rules: `<ol><li>Handy reihum weitergeben, jeder schaut geheim auf sein Wort.</li><li>Einer ist der Imposter und kennt nur die Kategorie.</li><li>Reihum sagt jeder ein Wort dazu, dann zeigen alle auf 3 auf den Verdächtigen.</li><li>Imposter erwischt: er trinkt ${sipsTxt(3)}. Entkommen: alle anderen trinken ${sipsTxt(2)}.</li></ol>`,
     play: s => {
       const go = () => {
         const ps = shuffle(pl()), x = rnd(D.imp), imp = rnd(ps); let i = 0, open = false;
@@ -80,7 +80,7 @@ const OFF = [
   { id: 'kings', em: '👑', name: 'Kings Cup', cat: 'Kartenspiele', c: '#ffc83d', desc: 'Ring of Fire mit virtuellem Stapel.', tag: 'Ab 4 Leuten',
     rules: `<ul><li>Leerer Becher in die Mitte (King’s Cup).</li><li>Reihum Karte ziehen – Regel gilt.</li><li>Wer den <b>4. König</b> zieht, trinkt den Cup aus.</li></ul>`,
     play: s => {
-      const R = { A: ['Wasserfall', 'Alle trinken – keiner stoppt vor dem Vordermann.'], '2': ['Du', 'Bestimm jemanden, der trinkt.'], '3': ['Ich', 'Du trinkst.'], '4': ['Boden', 'Alle berühren den Boden – Letzter trinkt.'], '5': ['Jungs', 'Alle Jungs trinken.'], '6': ['Mädels', 'Alle Mädels trinken.'], '7': ['Himmel', 'Alle zeigen nach oben – Letzter trinkt.'], '8': ['Partner', 'Trinkpartner wählen: trinkst du, trinkt er.'], '9': ['Reim', 'Wort sagen, reihum reimen. Wer hängt, trinkt.'], '10': ['Kategorie', 'Kategorie wählen, reihum Begriffe.'], B: ['Regel', 'Neue Regel bis Spielende.'], D: ['Fragenmeister', 'Wer deine Fragen beantwortet, trinkt.'], K: ['König', 'Kipp einen Schluck in den King’s Cup.'] };
+      const R = { A: ['Wasserfall', 'Alle trinken – keiner stoppt vor dem Vordermann.'], '2': ['Du', 'Bestimm jemanden, der trinkt.'], '3': ['Ich', 'Du trinkst.'], '4': ['Boden', 'Alle berühren den Boden – der Letzte trinkt.'], '5': ['Jungs', 'Alle Jungs trinken.'], '6': ['Mädels', 'Alle Mädels trinken.'], '7': ['Himmel', 'Alle zeigen nach oben – der Letzte trinkt.'], '8': ['Partner', 'Trinkpartner wählen: Trinkst du, trinkt er/sie mit.'], '9': ['Reim', 'Wort sagen, reihum reimen. Wer hängt, trinkt.'], '10': ['Kategorie', 'Kategorie wählen, reihum Begriffe.'], B: ['Regel', 'Neue Regel bis Spielende.'], D: ['Fragenmeister', 'Wer deine Fragen beantwortet, trinkt.'], K: ['König', 'Kipp einen Schluck in den King’s Cup.'] };
       let d = newDeck(), kings = 0;
       s.innerHTML = `<div class="cards" id="kc">${cardHTML(null)}</div><div class="bigcard" id="bc" style="min-height:170px"><div class="k">Kings Cup</div><div class="t">Karte ziehen</div></div>
       <button class="btn big gold" id="kd">Karte ziehen</button><button class="btn alt" id="kr">Neues Spiel</button>`;
@@ -118,7 +118,7 @@ const OFF = [
       };
       render('Los geht’s, Busfahrer!');
     } },
-  { id: 'horse', em: '🏇', name: 'Pferderennen', cat: 'Kartenspiele', c: '#c8ff3d', desc: 'Wettet Schlucke auf ein Ass – der TikTok-Klassiker.', tag: 'Ganze Gruppe',
+  { id: 'horse', em: '🏇', name: 'Pferderennen', cat: 'Kartenspiele', c: '#c8ff3d', desc: 'Wetten auf ein Ass – der TikTok-Klassiker.', tag: 'Ganze Gruppe',
     rules: `<ul><li>Jeder wettet Schlucke auf eine Farbe (♥♦♣♠).</li><li>Karten werden gezogen – das Ass der gezogenen Farbe läuft 1 Feld vor.</li><li>Haben alle Pferde eine Linie überquert, wird die Seitenkarte aufgedeckt: Diese Farbe fällt 1 Feld zurück.</li><li>Sieger-Farbe: verteilt das <b>Doppelte</b> ihres Einsatzes. Alle anderen trinken ihren Einsatz.</li></ul>`,
     play: s => {
       const L = 7; let pos, d, side, flipped, won, auto;
@@ -234,8 +234,26 @@ const OFF = [
       const up = () => { const d = new Date('2027-01-01T00:00:00') - new Date(); el.textContent = d > 0 ? `⏰ ${Math.floor(d / 36e5)} h ${Math.floor(d / 6e4) % 60} min ${Math.floor(d / 1e3) % 60} s bis 2027` : '🎆 PROST NEUJAHR 2027!' }; up();
       const iv = setInterval(up, 1000); stage._cleanup = () => clearInterval(iv);
     } },
+  { id: 'turnier', em: '🏆', name: 'Turnierbaum', cat: 'Tisch', c: '#ffc83d', desc: 'Teams eintragen, K.-o.-Baum, Sieger antippen.', tag: 'Bierpong-Turnier',
+    rules: `<ul><li>Teams eintragen (je Zeile eins), Baum erstellen.</li><li>Sieger jedes Spiels antippen – er rückt weiter.</li><li>Bei ungerader Zahl bekommen manche ein Freilos.</li></ul>`,
+    play: s => {
+      let rounds = null;
+      const build = names => { let t = shuffle(names.slice()); let n = 1; while (n < t.length) n *= 2; while (t.length < n) t.push(null); const r0 = []; for (let i = 0; i < n; i += 2) r0.push([t[i], t[i + 1]]); rounds = [r0.map(m => ({ a: m[0], b: m[1], w: m[0] && !m[1] ? m[0] : !m[0] && m[1] ? m[1] : null }))]; fill() };
+      const fill = () => { for (let r = 0; r < rounds.length; r++) { const cur = rounds[r]; if (cur.length > 1 && !rounds[r + 1]) rounds[r + 1] = Array.from({ length: cur.length / 2 }, () => ({ a: null, b: null, w: null })); if (rounds[r + 1]) rounds[r + 1].forEach((m, i) => { m.a = cur[2 * i].w; m.b = cur[2 * i + 1].w; if (m.w && m.w !== m.a && m.w !== m.b) m.w = null; if (m.a && !cur[2 * i + 1].a && !cur[2 * i + 1].b) m.w = m.w }) } };
+      const draw = () => {
+        const fin = rounds[rounds.length - 1][0];
+        s.innerHTML = rounds.map((r, ri) => `<section class="box"><div class="secttl"><h2 style="font-size:16px">${ri === rounds.length - 1 ? '🏁 Finale' : 'Runde ' + (ri + 1)}</h2></div>${r.map((m, mi) => `<div class="choice" style="margin-bottom:8px">${[m.a, m.b].map(t => `<button class="btn ${m.w && m.w === t ? 'lime' : 'alt'}" data-r="${ri}" data-m="${mi}" data-t="${t ? esc(t) : ''}" ${t ? '' : 'disabled'}>${t ? esc(t) : '—'}</button>`).join('')}</div>`).join('')}</section>`).join('') + (fin.w ? `<div class="drink">🏆 Turniersieger: ${esc(fin.w)}</div>` : '') + '<button class="btn alt" id="nw">Neues Turnier</button>';
+        s.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const m = rounds[+b.dataset.r][+b.dataset.m]; m.w = m.w === b.dataset.t ? null : b.dataset.t; fill(); beep(800, .06); if (rounds[rounds.length - 1][0].w) { conf(); fanfare() } draw() });
+        $('#nw').onclick = setup;
+      };
+      const setup = () => {
+        s.innerHTML = `<div class="box"><div class="hint">Teams, eins pro Zeile (mind. 3)</div><textarea id="tl" rows="8" style="width:100%" placeholder="Team 1&#10;Team 2&#10;Team 3"></textarea><button class="btn big lime" id="mk" style="margin-top:10px">Baum erstellen</button></div>`;
+        $('#mk').onclick = () => { const n = $('#tl').value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 32); if (n.length < 3) return toast('Mindestens 3 Teams'); build(n); draw() };
+      };
+      setup();
+    } },
   { id: 'pong', em: '🏓', name: 'Bierpong', cat: 'Tisch', c: '#ff2e7e', desc: 'Hausregeln + Becher-Zähler.', tag: 'Tisch nötig',
-    rules: `<ul><li>2 Teams, je 10 Becher (Dreieck), 1/3 voll.</li><li>Jeder wirft einmal pro Runde. Treffer = Becher trinken & weg.</li><li>Beide treffen = Bälle zurück.</li><li>Ellbogen hinter der Tischkante.</li><li>2× Umstellen pro Spiel.</li><li>Bounce zählt 2, darf aber weggeschlagen werden.</li><li>Letzter Becher: Verlierer hat 1 Rebuttal-Wurf pro Person.</li></ul>`,
+    rules: `<ul><li>2 Teams, je 10 Becher (Dreieck), 1/3 voll.</li><li>Jeder wirft einmal pro Runde. Treffer = Becher trinken & weg.</li><li>Beide treffen = Bälle zurück.</li><li>Ellbogen hinter der Tischkante.</li><li>2× Umstellen pro Spiel.</li><li>Ein Aufsetzer zählt doppelt, darf aber weggeschlagen werden.</li><li>Letzter Becher: Das Verlierer-Team hat pro Person einen Revanche-Wurf.</li></ul>`,
     play: s => {
       const st = [10, 10];
       const render = () => {
@@ -254,7 +272,7 @@ const OFF = [
     rules: `<ul><li>Alle Karten verteilen. ♣3 beginnt.</li><li>Gleich viele Karten wie der Vorgänger legen, aber höher (2 ist die höchste). Sonst passen.</li><li>Passen alle, legt der Letzte neu aus.</li><li>Erster ohne Karten = Präsident, Letzter = Arschloch.</li><li>Nächste Runde: Arschloch gibt die 2 besten Karten an den Präsidenten.</li></ul>`,
     play: s => { s.innerHTML = `<div class="list"><div>👑 <b>Präsident</b> – verteilt ${sipsTxt(3)} pro Runde</div><div>🎩 <b>Vize</b> – verteilt ${sipsTxt(1)}</div><div>😐 <b>Volk</b> – nix</div><div>🧹 <b>Vize-Arschloch</b> – trinkt ${sipsTxt(1)}</div><div>💩 <b>Arschloch</b> – trinkt ${sipsTxt(2)} + mischt</div></div>` } },
   { id: 'nolaugh', em: '🤫', name: 'Kein Lachen', cat: 'Tisch', c: '#5b7cff', desc: 'Der Clown hat 60 Sekunden.', tag: 'Ohne Material',
-    rules: `<ul><li>Clown versucht 60 Sek., alle zum Lachen zu bringen.</li><li>Wer lacht: 1 Schluck. Lacht keiner: Clown 3.</li></ul>`,
+    rules: `<ul><li>Der Clown versucht 60 Sekunden lang, alle zum Lachen zu bringen.</li><li>Wer lacht: 1 Schluck. Lacht keiner: Clown 3.</li></ul>`,
     play: s => {
       let iv; s.innerHTML = `<div class="bigcard"><div class="k">Clown: ${esc(rnd(pl()))}</div><div class="t" id="tm" style="font-size:60px">60</div></div><button class="btn big lime" id="go">Start</button>`;
       $('#go').onclick = () => { let t = 60; clearInterval(iv); iv = setInterval(() => { t--; $('#tm').textContent = t; if (t <= 5) beep(1200, .05); if (t <= 0) { clearInterval(iv); $('#tm').textContent = 'Zeit!'; boom() } }, 1000) }; stage._cleanup = () => clearInterval(iv);

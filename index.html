@@ -21,6 +21,7 @@
   <header class="top">
     <button class="logo" id="logoBtn">🎯 SCHÜTZEN<b>FEST</b></button>
     <div class="row" style="gap:6px">
+      <button class="pill" id="discoPill" aria-label="Disco-Licht">🪩</button>
       <button class="pill" id="musicPill" aria-label="Musik">🎵</button>
       <button class="pill" id="spicyPill">🌶️ 18+</button>
       <button class="pill" id="sipsPill">🥃 <b id="sipsVal">1×</b></button>
@@ -34,10 +35,10 @@
       <h1>SCHÜTZEN<span>FEST 2027.</span></h1>
       <p>Trinkspiele für eure Runde. Jeder spielt am eigenen Handy gegen die anderen oder alle an einem.</p>
       <div class="cd" id="cd"></div>
-      <div class="stickers"><span class="stk s1">25 Online-Spiele</span><span class="stk s2">23 Ein-Handy</span><span class="stk s3">ab 18</span><span class="stk s4">0 Accounts</span></div>
+      <div class="stickers"><span class="stk s1">35 Online-Spiele</span><span class="stk s2">24 Ein-Handy</span><span class="stk s3">ab 18</span><span class="stk s4">0 Accounts</span></div>
     </div>
     <div class="modes">
-      <button class="mode on1" data-go="online"><span class="big">📲</span><span class="badge">Online</span><h3>Jeder am eigenen Handy</h3><p>25 Spiele: Werwolf, Imposter, Montagsmaler, Quiz, Bingo, Marathon & mehr.</p></button>
+      <button class="mode on1" data-go="online"><span class="big">📲</span><span class="badge">Online</span><h3>Jeder am eigenen Handy</h3><p>35 Spiele: Werwolf, Imposter, Montagsmaler, Quiz, Bingo, Marathon & mehr.</p></button>
       <button class="mode on2" data-go="offline"><span class="big">🃏</span><h3>Ein Handy</h3><p>Kings Cup, Busfahrer, Pferderennen & mehr – reihum.</p></button>
     </div>
     <section class="box">
@@ -46,8 +47,11 @@
       <div class="chips" id="chips"></div>
       <div class="hint">Nur für den Ein-Handy-Modus. Online trägt sich jeder selbst ein.</div>
     </section>
+    <button class="btn alt" data-go="rueckblick" style="width:100%;margin:14px 0">📊 Eure Abende & Rangliste</button>
     <div class="foot">🌶️ 18+ schaltet die heißen Fragen ein · 🥃 ändert, wie viele Schlucke eine Aufgabe zählt<br>Wasser zwischendurch, keiner muss, Joker = 1 Glas Wasser. Wer fährt, trinkt Limo. 🚕</div>
   </div>
+
+  <div class="view" id="v-year"></div>
 
   <!-- OFFLINE LIST -->
   <div class="view" id="v-offline">
